@@ -18,6 +18,14 @@ export const fmtBirth = (v) => {
   return new Date(y, m - 1, d).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
 };
 
+// หน้าตา 2 แบบจากโค้ดชุดเดียว: 'a' = เว็บแยก /crm (เมนูบน เทา-เหลือง) · 'd' = ในเว็บหลังบ้าน /crm-d (แถบเมนูแดงเข้ม)
+export const SKIN = (typeof window !== 'undefined' && window.CRM_SKIN === 'd') ? 'd' : 'a';
+
+// สมาชิกที่กำลังทำรายการอยู่ — ให้เมนู ลูกค้า / สิทธิพิเศษ / แพ็กเกจ กลับมาหาคนเดิมได้ จนกว่าจะกด "จบรายการ"
+let currentMember = null;
+export const setCurrentMember = (id) => { currentMember = id || null; };
+export const getCurrentMember = () => currentMember;
+
 export const TIER_KEYS = { 1: 'essence', 2: 'signature', 3: 'prestige', 4: 'legacy' };
 export const tierImg = (level) => `img/tier-${TIER_KEYS[level] || 'essence'}.jpg`;
 
@@ -52,9 +60,9 @@ export function Icon({ name, size = 20, stroke = 1.8, style }) {
 }
 
 // ── พื้นฐาน ──
-export function Btn({ kind = 'primary', icon, children, block, small, ...rest }) {
+export function Btn({ kind = 'primary', icon, children, block, small, className = '', ...rest }) {
   return (
-    <button type="button" className={`btn btn-${kind}${block ? ' btn-block' : ''}${small ? ' btn-sm' : ''}`} {...rest}>
+    <button type="button" className={`btn btn-${kind}${block ? ' btn-block' : ''}${small ? ' btn-sm' : ''}${className ? ` ${className}` : ''}`} {...rest}>
       {icon && <Icon name={icon} size={small ? 16 : 18} />}{children}
     </button>
   );
@@ -65,6 +73,9 @@ export const Card = ({ title, right, children, className = '', pad = true }) => 
     <div className={pad ? 'card-body' : ''}>{children}</div>
   </section>
 );
+// แถวคอลัมน์ (จอกว้างเรียงข้างกัน จอแคบเรียงลงมา) — grow = สัดส่วนความกว้าง
+export const Cols = ({ children, className = '' }) => <div className={`cols ${className}`}>{children}</div>;
+export const Col = ({ children, grow, className = '' }) => <div className={`col ${className}`} style={grow ? { flexGrow: grow } : undefined}>{children}</div>;
 export const Field = ({ label, hint, children }) => (
   <label className="field"><span className="field-label">{label}</span>{children}{hint && <span className="field-hint">{hint}</span>}</label>
 );

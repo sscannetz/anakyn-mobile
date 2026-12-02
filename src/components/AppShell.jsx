@@ -39,15 +39,30 @@ const MENUS = [
   { key: 'WorkOrder',     icon: 'hammer-wrench',          label: 'ใบสั่งทำ' },
   { key: 'ServiceOrder',  icon: 'wrench-outline',         label: 'ใบสั่งซ่อม' },
   { key: 'Receipt',       icon: 'cash-multiple',          label: 'ใบเสร็จรับเงิน' },
+  // ── CRM (ระบบสมาชิก) ── เป็นหน้าเว็บแยกที่ /crm-d/ หน้าตาเดียวกับเว็บนี้ (โค้ดอยู่ใน crm-web/)
+  //    web = ลิงก์ที่จะเปิด · มีเฉพาะบนเว็บ และไม่แสดงให้บัญชี Partner
+  //    ★ แก้รายการเมนูที่นี่แล้ว ต้องแก้ D_MENUS ใน crm-web/src/main.jsx ให้ตรงกันด้วย
+  { grp: 'CRM', crm: true },
+  { key: 'CrmOverview',   icon: 'chart-donut',            label: 'ภาพรวม CRM',        crm: true, web: '/crm-d/#/overview' },
+  { key: 'CrmFront',      icon: 'account-search-outline', label: 'ลูกค้าหน้าร้าน',     crm: true, web: '/crm-d/#/' },
+  { key: 'CrmQr',         icon: 'qrcode',                 label: 'สร้าง QR Code',     crm: true, web: '/crm-d/#/qr' },
+  { key: 'CrmScan',       icon: 'ticket-percent-outline', label: 'ใช้โค้ดสิทธิพิเศษ',  crm: true, web: '/crm-d/#/scan' },
   { grp: 'อื่น ๆ' },
   { key: 'Summary',       icon: 'chart-box-outline',      label: 'สรุปรายงาน' },
   { key: 'AddUser',       icon: 'account-cog-outline',    label: 'จัดการผู้ใช้', adminOnly: true },
 ];
 
+// เปิดหน้าเว็บแยก (เมนูกลุ่ม CRM) — ออกจากแอปนี้ไปทั้งหน้า
+function openWeb(url) {
+  setDrawer(false);
+  if (typeof window !== 'undefined') window.location.href = url;
+}
+
 function NavList({ active, role, onPick, onLogout }) {
   const { t: th } = useTheme();
   const S = makeS(th);
-  const items = MENUS.filter(m => !m.adminOnly || role === 'admin');
+  const items = MENUS.filter(m => (!m.adminOnly || role === 'admin')
+    && (!m.crm || (Platform.OS === 'web' && role !== 'partner')));
   return (
     <>
       <View style={S.sideTop}>
@@ -62,7 +77,7 @@ function NavList({ active, role, onPick, onLogout }) {
             <TouchableOpacity
               key={m.key}
               dataSet={{ hov: 'nav', on: on ? '1' : '0' }}
-              onPress={() => onPick(m.key)}
+              onPress={() => (m.web ? openWeb(m.web) : onPick(m.key))}
               style={[S.navItem, on && S.navItemOn]}
               activeOpacity={0.75}
             >

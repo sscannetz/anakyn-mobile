@@ -41,6 +41,22 @@ function routeScannedSku() {
   navRef.navigate('Sale', { scanSku: sku });
 }
 
+// ── กลับมาจากหน้า CRM (/crm-d/) ──
+// แถบเมนูในหน้า CRM มีเมนูของเว็บนี้ด้วย พอกดจะจดชื่อหน้าไว้ใน sessionStorage แล้วพากลับมาที่ "/"
+// ตรงนี้อ่านชื่อนั้นแล้วเปิดหน้าต่อให้ (เว็บเท่านั้น · ถ้ายังอยู่หน้า Login จะรอจนล็อกอินเสร็จ)
+const GOTO_OK = ['Sale', 'Stock', 'Inventory', 'Invoice', 'Quotation', 'PurchaseOrder',
+  'ServiceOrder', 'WorkOrder', 'Summary', 'Receipt', 'AddUser'];
+function routeGoto() {
+  if (Platform.OS !== 'web' || typeof sessionStorage === 'undefined' || !navRef.isReady()) return;
+  let name = null;
+  try { name = sessionStorage.getItem('anakyn_goto'); } catch (_) { return; }
+  const cur = navRef.getCurrentRoute()?.name;
+  if (!name || cur === 'Login') return;
+  // อ่านแล้วลบทิ้งเลย ไม่ให้ค้างไว้เด้งทีหลังตอนผู้ใช้กลับมาหน้า Home เอง
+  try { sessionStorage.removeItem('anakyn_goto'); } catch (_) {}
+  if (cur === 'Home' && GOTO_OK.includes(name)) navRef.navigate(name);
+}
+
 function AppInner() {
   const { t: th, mourn } = useTheme();
   const [initialRoute, setInitialRoute] = useState(null);
@@ -153,8 +169,8 @@ function AppInner() {
       <SafeAreaProvider>
         <NavigationContainer
           ref={navRef}
-          onReady={() => { setRouteName(navRef.getCurrentRoute()?.name); routeScannedSku(); }}
-          onStateChange={() => { setRouteName(navRef.getCurrentRoute()?.name); routeScannedSku(); }}
+          onReady={() => { setRouteName(navRef.getCurrentRoute()?.name); routeScannedSku(); routeGoto(); }}
+          onStateChange={() => { setRouteName(navRef.getCurrentRoute()?.name); routeScannedSku(); routeGoto(); }}
         >
           <StatusBar style="light" backgroundColor={th.brandBg} />
           <AppShell routeName={routeName}>

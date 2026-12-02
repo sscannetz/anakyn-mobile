@@ -1,7 +1,7 @@
 // แพ็กเกจ — ใช้สิทธิ์จากแพ็กเกจที่เปิดไว้ / เปิดแพ็กเกจใหม่
 import { useState } from 'react';
 import { api } from '../api';
-import { Btn, Card, Tabs, Alert, Empty, Spinner, Badge, Confirm, Modal, useLoad, fmt, baht } from '../ui';
+import { Btn, Tabs, Alert, Empty, Spinner, Badge, Confirm, Modal, useLoad, fmt, baht } from '../ui';
 import { HeldList } from './Rewards';
 
 function OpenList({ id, member, reload }) {
@@ -61,13 +61,11 @@ export default function PackagesScreen({ id, data, reload }) {
   const [tab, setTab] = useState('use');
   const held = data.redemptions.filter((r) => r.source === 'package');
   return (
-    <Card pad={false}>
-      <div className="card-tabs"><Tabs value={tab} onChange={setTab} items={[['use', 'ใช้แพ็กเกจ'], ['open', 'เปิดแพ็กเกจ']]} /></div>
-      <div className="card-body">
-        {tab === 'use'
-          ? <HeldList rows={held} reload={reload} emptyText="ไม่มีสิทธิ์จากแพ็กเกจในสถานะนี้" />
-          : <OpenList id={id} member={data.member} reload={reload} />}
-      </div>
-    </Card>
+    <>
+      <Tabs value={tab} onChange={setTab} items={[['use', 'ใช้แพ็กเกจ'], ['open', 'เปิดแพ็กเกจ']]} />
+      {tab === 'use'
+        ? <HeldList rows={held} reload={reload} emptyText="ไม่มีสิทธิ์จากแพ็กเกจในสถานะนี้" />
+        : <OpenList id={id} member={data.member} reload={reload} />}
+    </>
   );
 }

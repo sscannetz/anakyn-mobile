@@ -10,8 +10,7 @@ export default function OverviewScreen() {
   const d = useLoad(() => api.dashboard(days), [days]);
   const x = d.data;
   return (
-    <div className="page">
-      <h1 className="page-title">ภาพรวม CRM</h1>
+    <>
       <div className="chips">
         {RANGES.map(([k, l]) => <button key={k} type="button" className={`chip${days === k ? ' on' : ''}`} onClick={() => setDays(k)}>{l}</button>)}
       </div>
@@ -41,6 +40,6 @@ export default function OverviewScreen() {
           </div>
         </>
       )}
-    </div>
+    </>
   );
 }

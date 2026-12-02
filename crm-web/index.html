@@ -2,6 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
+<!-- ทั้ง /crm/ (แบบ A) และ /crm-d/ (แบบ D) ใช้ไฟล์ app.js / app.css / img ชุดเดียวกันที่ /crm/ -->
 <base href="/crm/">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
@@ -10,9 +11,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css?v=__V__">
 </head>
-<body>
+<body class="skin-__SKIN__">
 <div id="root"></div>
 <noscript>ต้องเปิดใช้ JavaScript เพื่อใช้งาน Anakyn CRM</noscript>
+<script>window.CRM_SKIN = '__SKIN__';</script>
 <script src="app.js?v=__V__"></script>
 </body>
 </html>

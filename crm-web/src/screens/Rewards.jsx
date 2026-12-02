@@ -1,7 +1,7 @@
 // สิทธิพิเศษ — ใช้สิทธิ์ที่สมาชิกถืออยู่ / แลกรับสิทธิ์ใหม่ด้วยแต้ม
 import { useState } from 'react';
 import { api } from '../api';
-import { Btn, Card, Tabs, Alert, Empty, Spinner, Badge, Confirm, Modal, useLoad, fmt, fmtDate } from '../ui';
+import { Btn, Tabs, Alert, Empty, Spinner, Badge, Confirm, Modal, useLoad, fmt, fmtDate } from '../ui';
 
 const KIND = { reward: 'ของรางวัล', coupon: 'คูปอง', smartcode: 'สมาร์ทโค้ด' };
 const UNLIMITED = 999;   // จำนวน 999 = ไม่จำกัด (แบบเดียวกับ ChocoCRM)
@@ -145,13 +145,11 @@ export default function RewardsScreen({ id, data, reload }) {
   const [tab, setTab] = useState('use');
   const held = data.redemptions.filter((r) => r.source !== 'package');
   return (
-    <Card pad={false}>
-      <div className="card-tabs"><Tabs value={tab} onChange={setTab} items={[['use', 'ใช้สิทธิ์'], ['get', 'แลกรับสิทธิ์']]} /></div>
-      <div className="card-body">
-        {tab === 'use'
-          ? <HeldList rows={held} reload={reload} emptyText="ไม่มีสิทธิพิเศษในสถานะนี้" />
-          : <Catalog id={id} member={data.member} reload={reload} />}
-      </div>
-    </Card>
+    <>
+      <Tabs value={tab} onChange={setTab} items={[['use', 'ใช้สิทธิ์'], ['get', 'แลกรับสิทธิ์']]} />
+      {tab === 'use'
+        ? <HeldList rows={held} reload={reload} emptyText="ไม่มีสิทธิพิเศษในสถานะนี้" />
+        : <Catalog id={id} member={data.member} reload={reload} />}
+    </>
   );
 }

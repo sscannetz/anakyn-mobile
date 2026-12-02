@@ -20,10 +20,8 @@ export default function ScanScreen() {
     finally { setBusy(false); }
   };
   return (
-    <div className="page page-narrow">
-      <button type="button" className="back-link" onClick={() => go('/')}>‹ กลับหน้าค้นหา</button>
-      <h1 className="page-title">ใช้โค้ดสิทธิพิเศษ</h1>
-      <Card className="narrow-card">
+    <>
+      <Card title="กรอกโค้ด" className="narrow-card">
         <form onSubmit={submit} className="form-col">
           <Field label="โค้ดสิทธิพิเศษ *" hint="โค้ดที่ได้ตอนแลกรับสิทธิ์ เปิดแพ็กเกจ หรือได้รับเมื่อขึ้นระดับ">
             <input className="input input-lg mono" autoFocus value={code} placeholder="เช่น AKR-XXXX-XXXX"
@@ -39,10 +37,10 @@ export default function ScanScreen() {
           )}
           <div className="form-actions">
             {confirm && <Btn kind="ghost" onClick={() => setConfirm(false)} disabled={busy}>ยกเลิก</Btn>}
-            <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>{busy ? 'กำลังตรวจสอบ...' : confirm ? 'ยืนยันใช้สิทธิ์' : 'ใช้สิทธิ์'}</button>
+            <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'กำลังตรวจสอบ...' : confirm ? 'ยืนยันใช้สิทธิ์' : 'ใช้สิทธิ์'}</button>
           </div>
         </form>
       </Card>
-    </div>
+    </>
   );
 }

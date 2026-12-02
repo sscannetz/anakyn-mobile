@@ -1,12 +1,12 @@
-// หน้าแรก "ทำรายการ" — ค้นหาสมาชิก (เบอร์ / รหัสสมาชิก / ชื่อ) + แป้นตัวเลข
+// หน้าค้นหาสมาชิก — 3 คอลัมน์ตามแบบ: ช่องค้นหา | แป้นตัวเลข | ผลการค้นหา
 import { useState } from 'react';
 import { api } from '../api';
-import { Icon, Btn, Card, Alert, Badge, fmtPhone, fmt, go } from '../ui';
+import { Icon, Btn, Card, Cols, Col, Field, Alert, Empty, fmtPhone, fmt, go } from '../ui';
 
 const MODES = [
-  ['phone', 'เบอร์โทร', 'กรอกเบอร์โทรสมาชิก'],
-  ['code', 'รหัสสมาชิก', 'เช่น AK-0001'],
-  ['name', 'ชื่อ', 'พิมพ์ชื่อสมาชิก'],
+  ['phone', 'เบอร์โทร', 'กรอกเบอร์โทรสมาชิก', 'แตะแป้นตัวเลขเพื่อกรอกเบอร์โทร แล้วกดค้นหา'],
+  ['code', 'รหัสสมาชิก', 'เช่น AK-0001', 'พิมพ์รหัสสมาชิก แล้วกดค้นหา'],
+  ['name', 'ชื่อ', 'พิมพ์ชื่อสมาชิก', 'พิมพ์ชื่อหรือบางส่วนของชื่อ แล้วกดค้นหา'],
 ];
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'];
 
@@ -46,66 +46,66 @@ export default function SearchScreen() {
 
   const cur = MODES.find((m) => m[0] === mode);
   return (
-    <div className="page page-search">
-      <div className="search-grid">
-        <Card className="search-card">
-          <h1 className="page-title">ค้นหาสมาชิก</h1>
-          <div className="seg" role="tablist">
-            {MODES.map(([k, label]) => (
-              <button key={k} type="button" role="tab" aria-selected={mode === k} className={`seg-item${mode === k ? ' on' : ''}`}
-                onClick={() => { setMode(k); setText(''); reset(); }}>{label}</button>
-            ))}
-          </div>
-          <form onSubmit={(e) => { e.preventDefault(); search(); }}>
+    <Cols className="search-cols">
+      <Col>
+        <Card title="ค้นหาสมาชิก" className="search-card">
+          <form className="form-col" onSubmit={(e) => { e.preventDefault(); search(); }}>
+            <Field label="ค้นหาด้วย">
+              <select className="input" value={mode} aria-label="ค้นหาด้วย" onChange={(e) => { setMode(e.target.value); setText(''); reset(); }}>
+                {MODES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+              </select>
+            </Field>
             <div className="search-input">
-              <Icon name="search" size={22} />
               <input autoFocus value={text} onChange={(e) => change(e.target.value)} placeholder={cur[2]}
                 inputMode={mode === 'phone' ? 'numeric' : 'text'} aria-label={cur[1]} />
             </div>
-            {mode === 'phone' && (
-              <div className="keypad" aria-hidden="true">
-                {KEYS.map((k) => (
-                  <button key={k} type="button" tabIndex={-1} className={`key${k === 'C' || k === '⌫' ? ' key-fn' : ''}`} onClick={() => press(k)}>
-                    {k === '⌫' ? <Icon name="del" size={24} /> : k}
-                  </button>
-                ))}
-              </div>
-            )}
+            <p className="hint">{cur[3]}</p>
             <Alert>{error}</Alert>
-            {notFound && (
-              <div className="alert alert-warn">
-                <div>ไม่พบสมาชิก “{mode === 'phone' ? fmtPhone(notFound) : notFound}”</div>
-                {mode === 'phone' && <Btn small icon="userPlus" onClick={() => go(`/register?phone=${notFound}`)}>สมัครสมาชิกด้วยเบอร์นี้</Btn>}
-              </div>
-            )}
-            <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? 'กำลังค้นหา...' : 'ค้นหา'}</button>
+            <div className="btn-row"><button type="submit" className="btn btn-primary btn-grow" disabled={busy}>{busy ? 'กำลังค้นหา...' : 'ค้นหา'}</button></div>
           </form>
+        </Card>
+        <div className="btn-row">
+          <Btn kind="ghost" className="btn-grow" onClick={() => go('/register')}>สมัครสมาชิกใหม่</Btn>
+          <Btn kind="ghost" className="btn-grow" onClick={() => go('/qr')}>สร้าง QR สะสมแต้ม</Btn>
+        </div>
+      </Col>
 
-          {results && (
-            <div className="result-list">
-              {results.length === 0 && <div className="empty">ไม่พบสมาชิกที่ชื่อตรงกับ “{text.trim()}”</div>}
-              {results.map((m) => (
-                <button key={m.id} type="button" className="result-row" onClick={() => go(`/m/${m.id}`)}>
-                  <div><b>{m.full_name}</b><span>{m.member_code} · {fmtPhone(m.phone)}</span></div>
-                  <div className="result-right"><Badge tone="gold">{m.tier_name || '—'}</Badge><span>{fmt(m.points_available)} แต้ม</span></div>
+      {mode === 'phone' && (
+        <Col>
+          <Card>
+            <div className="keypad" aria-hidden="true">
+              {KEYS.map((k) => (
+                <button key={k} type="button" tabIndex={-1} className={`key${k === 'C' || k === '⌫' ? ' key-fn' : ''}`} onClick={() => press(k)}>
+                  {k === '⌫' ? <Icon name="del" size={26} /> : k}
                 </button>
               ))}
             </div>
-          )}
-        </Card>
+          </Card>
+        </Col>
+      )}
 
-        <div className="quick">
-          <button type="button" className="quick-btn" onClick={() => go('/register')}>
-            <span className="quick-ic"><Icon name="userPlus" size={28} /></span><b>สมัครสมาชิก</b><small>ลูกค้าใหม่ รับแต้มต้อนรับ</small>
-          </button>
-          <button type="button" className="quick-btn" onClick={() => go('/qr')}>
-            <span className="quick-ic"><Icon name="qr" size={28} /></span><b>สร้าง QR Code</b><small>QR สะสมแต้ม / แต้มพิเศษ</small>
-          </button>
-          <button type="button" className="quick-btn" onClick={() => go('/scan')}>
-            <span className="quick-ic"><Icon name="ticket" size={28} /></span><b>ใช้โค้ดสิทธิพิเศษ</b><small>กรอกโค้ดคูปอง / ของรางวัล</small>
-          </button>
-        </div>
-      </div>
-    </div>
+      <Col>
+        <Card title="ผลการค้นหา">
+          {notFound ? (
+            <div className="alert alert-warn">
+              <div>ไม่พบสมาชิก “{mode === 'phone' ? fmtPhone(notFound) : notFound}”</div>
+              {mode === 'phone' && <Btn small onClick={() => go(`/register?phone=${notFound}`)}>สมัครสมาชิกด้วยเบอร์นี้</Btn>}
+            </div>
+          ) : results ? (
+            results.length === 0 ? <Empty>ไม่พบสมาชิกที่ชื่อตรงกับ “{text.trim()}”</Empty> : (
+              <ul className="rows">
+                {results.map((m) => (
+                  <li key={m.id} className="row result-row">
+                    <div className="row-main"><b>{m.full_name}</b><span>{fmtPhone(m.phone)} · {m.member_code} · {m.tier_name || '—'}</span></div>
+                    <div className="row-num">{fmt(m.points_available)} แต้ม</div>
+                    <Btn kind="ghost" small onClick={() => go(`/m/${m.id}`)}>เปิด</Btn>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : <Empty>{busy ? 'กำลังค้นหา...' : 'เจอสมาชิกคนเดียวจะเปิดหน้าลูกค้าให้เลย ถ้าเจอหลายคนหรือไม่พบ จะแสดงตรงนี้'}</Empty>}
+        </Card>
+      </Col>
+    </Cols>
   );
 }

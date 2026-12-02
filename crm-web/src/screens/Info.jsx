@@ -105,13 +105,13 @@ function Pdpa({ id, data, reload }) {
 export default function InfoScreen({ id, data, reload }) {
   const [tab, setTab] = useState('profile');
   return (
-    <Card pad={false}>
-      <div className="card-tabs"><Tabs value={tab} onChange={setTab} items={[['profile', 'ข้อมูลสมาชิก'], ['pdpa', 'PDPA'], ['points', 'ประวัติการสะสมแต้ม']]} /></div>
-      <div className="card-body">
+    <>
+      <Tabs value={tab} onChange={setTab} items={[['profile', 'ข้อมูลสมาชิก'], ['pdpa', 'PDPA'], ['points', 'ประวัติการสะสมแต้ม']]} />
+      <Card>
         {tab === 'profile' && <ProfileForm id={id} m={data.member} reload={reload} />}
         {tab === 'pdpa' && <Pdpa id={id} data={data} reload={reload} />}
         {tab === 'points' && <><p className="muted">แสดง 30 รายการล่าสุด</p><LedgerList rows={data.ledger} /></>}
-      </div>
-    </Card>
+      </Card>
+    </>
   );
 }

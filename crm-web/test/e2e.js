@@ -1,7 +1,10 @@
 // ทดสอบหน้าบ้าน CRM ทั้งเส้นด้วยเบราว์เซอร์จริง (Chromium) กับ API จริงบนฐานจำลอง
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+// รันได้ 2 หน้าตา: SKIN=a (ค่าตั้งต้น · /crm/) หรือ SKIN=d (/crm-d/)
+const SKIN = process.env.SKIN === 'd' ? 'd' : 'a';
+const ROOT = SKIN === 'd' ? '/crm-d/' : '/crm/';
 const BASE = 'http://127.0.0.1:4599';
-const SHOT = __dirname + '/shots';
+const SHOT = __dirname + '/shots/' + SKIN;
 require('fs').mkdirSync(SHOT, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : ' → ' + JSON.stringify(extra))); };
@@ -19,7 +22,7 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   const overflow = async (n) => ok(`ไม่ล้นแนวนอน: ${n}`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
 
   // ── เข้าสู่ระบบ ──
-  await page.goto(BASE + '/crm/');
+  await page.goto(BASE + ROOT);
   ok('ยังไม่ล็อกอิน → หน้าเข้าสู่ระบบ', (await txt()).includes('เข้าสู่ระบบ') && await page.locator('input[type=password]').count() === 1);
   await page.click('button[type=submit]');
   ok('ไม่กรอก → เตือน', (await txt()).includes('กรุณากรอกอีเมลและรหัสผ่าน'));
@@ -29,12 +32,21 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   await page.fill('input[type=password]', 'test-pass-1'); await page.click('button[type=submit]');
   await page.waitForSelector('.search-card');
   ok('ล็อกอินพนักงาน → หน้าค้นหา', (await txt()).includes('ค้นหาสมาชิก'));
+  ok('ใช้หน้าตาถูกแบบ', await page.evaluate((k) => document.body.classList.contains('skin-' + k), SKIN));
+  if (SKIN === 'a') {
+    ok('A: เมนูบน 7 รายการ + ปุ่มไปหลังบ้าน', await page.locator('.topnav-item').count() === 7 && await page.locator('.top a[href="/"]').count() === 1);
+    ok('A: ยังไม่เปิดลูกค้า → เมนู ลูกค้า/สิทธิพิเศษ/แพ็กเกจ กดไม่ได้', await page.locator('.topnav-item:disabled').count() === 3);
+  } else {
+    ok('D: แถบเมนูมีเมนูหลังบ้านเดิม + กลุ่ม CRM 4 รายการ', await page.locator('.dside-item').count() === 15 && await page.locator('.dside-item[data-nav]').count() === 4 && (await page.locator('.dside').innerText()).includes('บันทึกขาย'));
+    ok('D: พนักงานไม่เห็นเมนูจัดการผู้ใช้', !(await page.locator('.dside').innerText()).includes('จัดการผู้ใช้'));
+    ok('D: ไฮไลท์เมนู ลูกค้าหน้าร้าน', (await page.locator('.dside-item.on').innerText()).includes('ลูกค้าหน้าร้าน'));
+  }
   await shot('01-search');
 
   // ── ค้นหา + แป้นตัวเลข ──
   for (const k of ['0', '8', '1', '2', '3', '4', '5', '6', '7', '8']) await page.click(`.key:text-is("${k}")`);
   ok('แป้นตัวเลขพิมพ์ได้', await page.inputValue('.search-input input') === '0812345678');
-  await page.click('button:has-text("ค้นหา"):not(.seg-item)'); await page.waitForSelector('.alert-warn');
+  await page.click('.search-card button[type=submit]'); await page.waitForSelector('.alert-warn');
   ok('ไม่พบสมาชิก → เสนอสมัคร', (await txt()).includes('ไม่พบสมาชิก') && (await txt()).includes('สมัครสมาชิกด้วยเบอร์นี้'));
   await shot('02-notfound');
 
@@ -63,9 +75,11 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   const memberUrl = page.url().split('?')[0];
 
   // ── สะสมแต้ม ──
-  await page.click('.tile:has-text("สะสมแต้ม")'); await page.waitForSelector('.preview');
-  await page.fill('.input-lg', '45500');
-  ok('ตัวอย่างแต้ม 45,500 → 45', (await page.locator('.preview b').innerText()).includes('45 แต้ม'));
+  if (SKIN === 'a') ok('A: เปิดลูกค้าแล้ว เมนู ลูกค้า/สิทธิพิเศษ/แพ็กเกจ กดได้', await page.locator('.topnav-item:disabled').count() === 0 && (await page.locator('.topnav-item.on').innerText()) === 'ลูกค้า');
+  ok('หน้าลูกค้ามีปุ่มงานครบ 5', await page.locator('.mhead .btn').count() === 5 && (await page.locator('.mhead').innerText()).includes('จบรายการ'));
+  await page.waitForSelector('.earn-card .preview');
+  await page.fill('.earn-card .input-lg', '45500');
+  ok('ตัวอย่างแต้ม 45,500 → 45', (await page.locator('.preview b').innerText()) === '+45');
   await page.fill('input[placeholder^="เช่น Receipt"]', 'Receipt#T1');
   await shot('06-earn');
   await page.click('button[type=submit]'); await page.waitForSelector('.done');
@@ -73,7 +87,8 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   await page.click('.modal-foot .btn');
   await page.waitForFunction(() => document.querySelector('.mcard-pts b').innerText === '55');
   ok('แต้มคงเหลืออัปเดตเป็น 55', true);
-  await page.click('.tab:has-text("สะสมแต้มพิเศษ")');
+  await page.click('.earn-card .btn-ghost:has-text("แต้มพิเศษ")');
+  ok('สลับเป็นแผงให้แต้มพิเศษ', (await page.locator('.earn-card h2').innerText()) === 'ให้แต้มพิเศษ');
   await page.click('button[type=submit]');
   ok('แต้มพิเศษไม่กรอก → เตือน', (await txt()).includes('กรุณากรอกจำนวนแต้ม'));
   await page.fill('.input-lg', '5'); await page.click('button[type=submit]');
@@ -164,29 +179,36 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   ok('ประวัติแต้มมีครบ', (await txt()).includes('แต้มพิเศษ') && (await txt()).includes('Receipt#T1') && (await txt()).includes('โดย พนักงานทดสอบ'));
 
   // ── QR ──
-  await page.goto(BASE + '/crm/#/qr'); await page.waitForSelector('.seg');
+  await page.goto(BASE + ROOT + '#/qr'); await page.waitForSelector('.seg');
   await page.click('button[type=submit]');
   ok('QR ไม่กรอกยอด → เตือน', (await txt()).includes('กรุณากรอกยอดใช้จ่าย'));
   await page.fill('.input-lg', '5000');
   await page.fill('input[aria-label="ชื่อเทมเพลต"]', 'ยอด 5,000'); await page.click('button:has-text("บันทึกเป็นเทมเพลต")'); await page.waitForSelector('.alert-ok');
-  ok('บันทึกเทมเพลต', (await txt()).includes('บันทึกเทมเพลตแล้ว') && await page.locator('select option').count() >= 2);
+  ok('บันทึกเทมเพลต', (await txt()).includes('บันทึกเทมเพลตแล้ว') && await page.locator('.tpl-list .row').count() === 1);
+  await page.fill('.input-lg', ''); await page.click('.tpl-list .btn');
+  ok('กดใช้เทมเพลต → เติมยอดให้', await page.inputValue('.input-lg') === '5000');
   await page.click('button[type=submit]'); await page.waitForSelector('.qr-img svg');
   const qcode = (await page.locator('.qr-view .code-big').innerText()).trim();
   ok('สร้าง QR ได้รูป + โค้ด', /^AKQ-/.test(qcode) && await page.locator('.qr-img svg rect').count() > 50, qcode);
   await shot('12-qr');
-  await page.click('.modal-foot .btn-primary');
-  await page.click('.seg-item:has-text("สะสมแต้มพิเศษ")'); await page.fill('.input-lg', '7'); await page.click('button[type=submit]'); await page.waitForSelector('.qr-img svg');
-  ok('พนักงานสร้าง QR แต้มพิเศษได้', (await page.locator('.qr-view').innerText()).includes('แต้มพิเศษ 7 แต้ม'));
-  await page.click('.modal-foot .btn-primary');
+  await page.click('.seg-item:has-text("แต้มพิเศษ")'); await page.fill('.input-lg', '7'); await page.click('button[type=submit]');
+  await page.waitForFunction(() => document.querySelector('.qr-view').innerText.includes('แต้มพิเศษ 7 แต้ม'));
+  ok('พนักงานสร้าง QR แต้มพิเศษได้', true);
   await page.click('.tab:has-text("ประวัติการทำรายการ")'); await page.waitForSelector('.rows .row');
   ok('ประวัติ QR 2 รายการ', await page.locator('.rows .row').count() === 2);
   await page.click('.row:has-text("แต้มพิเศษ 7") .btn:has-text("ยกเลิก")'); await page.click('.modal-foot .btn-primary');
   await page.waitForFunction(() => document.querySelectorAll('.badge-red').length >= 1);
   ok('ยกเลิก QR ได้', (await txt()).includes('ยกเลิก'));
   await shot('13-qr-history');
+  await page.click('.tab:has-text("สร้าง QR Code")'); await page.waitForSelector('.seg');
+  ok('QR ที่ถูกยกเลิกจากประวัติ ไม่ค้างโชว์', await page.locator('.qr-view').count() === 0);
+  await page.click('.seg-item:has-text("แต้มพิเศษ")'); await page.fill('.input-lg', '3'); await page.click('button[type=submit]'); await page.waitForSelector('.qr-img svg');
+  await page.click('button:has-text("ยกเลิก QR นี้")'); await page.click('.modal-foot .btn-primary');
+  await page.waitForFunction(() => !document.querySelector('.qr-view'));
+  ok('ยกเลิก QR ที่เพิ่งสร้างจากคอลัมน์กลางได้', true);
   // รับแต้มจากโค้ด QR ที่หน้าสมาชิก
-  await page.goto(memberUrl + '/earn'); await page.waitForSelector('.preview');
-  await page.click('.tab:has-text("รับจากโค้ด QR")'); await page.fill('.input-lg', qcode.toLowerCase()); await page.click('button[type=submit]'); await page.waitForSelector('.done');
+  await page.goto(memberUrl + '/earn'); await page.waitForSelector('.earn-card .preview');
+  await page.click('.earn-card .link:has-text("รับแต้มจากโค้ด QR")'); await page.fill('.input-lg', qcode.toLowerCase()); await page.click('button[type=submit]'); await page.waitForSelector('.done');
   ok('รับแต้มจากโค้ด QR +5', (await page.locator('.done').innerText()).includes('+5 แต้ม'));
   await page.click('.modal-foot .btn');
   await page.fill('.input-lg', qcode); await page.click('button[type=submit]'); await page.waitForSelector('.alert-err');
@@ -195,7 +217,7 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   // ── ใช้โค้ดสิทธิพิเศษ (ไม่ต้องค้นสมาชิก) ──
   await page.goto(memberUrl + '/packages'); await page.waitForSelector('.rcard .mono');
   const pcode = (await page.locator('.rcard .mono').first().innerText()).trim();
-  await page.goto(BASE + '/crm/#/scan'); await page.waitForSelector('.input-lg');
+  await page.goto(BASE + ROOT + '#/scan'); await page.waitForSelector('.input-lg');
   await page.fill('.input-lg', 'NOPE-0000'); await page.click('button[type=submit]'); await page.click('button[type=submit]'); await page.waitForSelector('.alert-err');
   ok('โค้ดมั่ว → ไม่พบโค้ด', (await txt()).includes('ไม่พบโค้ดนี้'));
   await page.fill('.input-lg', pcode); await page.click('button[type=submit]');
@@ -205,8 +227,8 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   await shot('14-scan');
 
   // ── ขึ้นระดับ: สะสมอีก 60,000 → ยอดรวม 110,500 ≥ 100,000 ──
-  await page.goto(memberUrl + '/earn'); await page.waitForSelector('.preview');
-  await page.fill('.input-lg', '60000'); await page.click('button[type=submit]'); await page.waitForSelector('.done'); await page.click('.modal-foot .btn');
+  await page.goto(memberUrl + '/earn'); await page.waitForSelector('.earn-card .preview');
+  await page.fill('.earn-card .input-lg', '60000'); await page.click('button[type=submit]'); await page.waitForSelector('.done'); await page.click('.modal-foot .btn');
   await page.goto(memberUrl); await page.waitForSelector('.member-grid');
   await page.waitForFunction(() => document.querySelector('.mcard-tier').innerText === 'SIGNATURE', null, { timeout: 8000 }).catch(() => {});
   t = await txt();
@@ -225,40 +247,58 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   await shot('16-tier-signature');
 
   // ── ค้นหาด้วยชื่อ / รหัส + ภาพรวม ──
-  await page.goto(BASE + '/crm/#/'); await page.waitForSelector('.search-card');
-  await page.click('.seg-item:has-text("รหัสสมาชิก")'); await page.fill('.search-input input', 'ak-0001'); await page.keyboard.press('Enter'); await page.waitForSelector('.member-grid');
+  await page.goto(BASE + ROOT + '#/'); await page.waitForSelector('.search-card');
+  await page.selectOption('select[aria-label="ค้นหาด้วย"]', 'code'); await page.fill('.search-input input', 'ak-0001'); await page.keyboard.press('Enter'); await page.waitForSelector('.member-grid');
   ok('ค้นด้วยรหัสสมาชิก', (await txt()).includes('ทดสอบ สมาชิกหนึ่ง'));
-  await page.click('.btn-dark'); await page.waitForSelector('.search-card');
+  await page.click('[data-act=finish]'); await page.waitForSelector('.search-card');
   ok('จบรายการ → กลับหน้าค้นหา', true);
+  if (SKIN === 'a') ok('A: จบรายการแล้ว เมนูลูกค้ากลับไปกดไม่ได้', await page.locator('.topnav-item:disabled').count() === 3);
   // สมัครคนที่ 2 ผ่าน API เพื่อให้ค้นชื่อเจอ 2 คน
   await page.evaluate(async (tok) => fetch('/api/crm/members', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ phone: '0899999999', full_name: 'ทดสอบ สมาชิกสอง', accept_terms: true }) }), adminTok);
-  await page.click('.seg-item:has-text("ชื่อ")'); await page.fill('.search-input input', 'ทดสอบ'); await page.keyboard.press('Enter'); await page.waitForSelector('.result-row');
+  await page.selectOption('select[aria-label="ค้นหาด้วย"]', 'name'); await page.fill('.search-input input', 'ทดสอบ'); await page.keyboard.press('Enter'); await page.waitForSelector('.result-row');
   ok('ค้นด้วยชื่อ → รายการ 2 คน', await page.locator('.result-row').count() === 2);
   await shot('17-search-name');
-  await page.click('.side-item:has-text("ภาพรวม")'); await page.waitForSelector('.stats-4');
+  await page.click('.result-row .btn'); await page.waitForSelector('.member-grid');
+  ok('กดเปิดจากผลการค้นหา → หน้าลูกค้า', true);
+  await page.click('[data-nav=overview]'); await page.waitForSelector('.stats-4');
   t = await txt();
   ok('ภาพรวม: สมาชิก 2 + ระดับ', t.includes('สมาชิกทั้งหมด') && t.includes('SIGNATURE') && t.includes('ทดสอบ สมาชิกหนึ่ง'));
   await shot('18-overview');
 
   // ── มือถือ: ทุกหน้าหลักต้องไม่ล้นจอ ──
   await page.setViewportSize({ width: 390, height: 800 });
-  for (const [n, u] of [['search', '/crm/#/'], ['register', '/crm/#/register'], ['member', memberUrl.replace(BASE, '')], ['earn', memberUrl.replace(BASE, '') + '/earn'],
+  for (const [n, u] of [['search', ROOT + '#/'], ['register', ROOT + '#/register'], ['member', memberUrl.replace(BASE, '')], ['earn', memberUrl.replace(BASE, '') + '/earn'],
     ['rewards', memberUrl.replace(BASE, '') + '/rewards'], ['packages', memberUrl.replace(BASE, '') + '/packages'], ['tier', memberUrl.replace(BASE, '') + '/tier'],
-    ['info', memberUrl.replace(BASE, '') + '/info'], ['qr', '/crm/#/qr'], ['scan', '/crm/#/scan'], ['overview', '/crm/#/overview']]) {
+    ['info', memberUrl.replace(BASE, '') + '/info'], ['qr', ROOT + '#/qr'], ['scan', ROOT + '#/scan'], ['overview', ROOT + '#/overview']]) {
     await page.goto(BASE + u); await page.waitForLoadState('networkidle'); await page.waitForTimeout(250);
     await overflow('มือถือ ' + n); await page.screenshot({ path: `${SHOT}/m-${n}.png`, fullPage: true });
   }
+  if (SKIN === 'd') {
+    await page.goto(BASE + ROOT + '#/'); await page.waitForSelector('.search-card');
+    ok('D มือถือ: แถบเมนูซ่อนเป็นลิ้นชัก', await page.evaluate(() => document.querySelector('.dside').getBoundingClientRect().right <= 0));
+    await page.click('.dhead-btn.only-narrow'); await page.waitForTimeout(350);
+    ok('D มือถือ: กดขีดสามขีด → ลิ้นชักเปิด', await page.evaluate(() => document.querySelector('.dside').getBoundingClientRect().left === 0));
+    await page.screenshot({ path: `${SHOT}/m-drawer.png` });
+    await page.click('.dside-item[data-nav=qr]'); await page.waitForSelector('.seg'); await page.waitForTimeout(350);
+    ok('D มือถือ: เลือกเมนูแล้วลิ้นชักปิด', await page.evaluate(() => document.querySelector('.dside').getBoundingClientRect().right <= 0));
+  }
   await page.setViewportSize({ width: 1280, height: 860 });
+  if (SKIN === 'd') {
+    await page.goto(BASE + ROOT + '#/'); await page.waitForSelector('.search-card');
+    await page.click('.dside-item:has-text("บันทึกขาย")'); await page.waitForURL(BASE + '/');
+    ok('D: กดเมนูหลังบ้าน → กลับไปเว็บหลังบ้าน พร้อมบอกหน้าที่จะเปิด', await page.evaluate(() => sessionStorage.getItem('anakyn_goto')) === 'Sale');
+  }
 
   // ── สิทธิ์: Partner / หมดเวลา / ออกจากระบบ ──
-  await page.goto(BASE + '/crm/#/'); await page.waitForSelector('.search-card');
+  await page.goto(BASE + ROOT + '#/'); await page.waitForSelector('.search-card');
   await page.evaluate(() => localStorage.setItem('anakyn_token', 'bad.token.value'));
   await page.fill('.search-input input', '0812345678'); await page.keyboard.press('Enter'); await page.waitForSelector('input[type=password]');
   ok('token ใช้ไม่ได้ → กลับหน้าเข้าสู่ระบบ + แจ้งเหตุผล', (await txt()).includes('หมดเวลาเข้าสู่ระบบ'));
   await page.fill('input[type=email]', 'Admin@Test.Local'); await page.fill('input[type=password]', 'test-pass-1'); await page.click('button[type=submit]'); await page.waitForSelector('.search-card');
   ok('อีเมลตัวพิมพ์ใหญ่ล็อกอินได้ (แปลงเป็นตัวเล็กให้)', true);
   ok('token/role เก็บด้วยคีย์เดียวกับเว็บหลังบ้าน', await page.evaluate(() => !!localStorage.getItem('anakyn_token') && localStorage.getItem('anakyn_role') === 'admin'));
-  await page.click('.side-out'); await page.waitForSelector('input[type=password]');
+  if (SKIN === 'd') ok('D: แอดมินเห็นเมนูจัดการผู้ใช้', (await page.locator('.dside').innerText()).includes('จัดการผู้ใช้'));
+  await page.click('[data-act=logout]'); await page.waitForSelector('input[type=password]');
   ok('ออกจากระบบ → ล้าง token', await page.evaluate(() => localStorage.getItem('anakyn_token') === null));
 
   ok('ไม่มี error ใน console', errors.length === 0, errors.slice(0, 5));

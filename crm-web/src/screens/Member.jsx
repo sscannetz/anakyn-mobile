@@ -1,8 +1,8 @@
-// หน้าสมาชิก (หลังค้นเจอ) — การ์ดสมาชิกด้านซ้าย + ปุ่มงาน 5 อย่างด้านขวา แบบ ChocoCRM
+// หน้าลูกค้า (หลังค้นเจอ) — การ์ดหัว (ชื่อ แต้ม ปุ่มงาน) + 3 คอลัมน์: ให้แต้ม | ประวัติ | บัตร/ข้อมูลเครื่องประดับ/โน้ต
 import { useState } from 'react';
 import { api } from '../api';
-import { Icon, Btn, Card, Tabs, Alert, Empty, Spinner, Badge, useLoad, go, fmt, baht, fmtDate, fmtDateTime, fmtPhone, fmtBirth, num, tierImg } from '../ui';
-import EarnScreen from './Earn';
+import { Btn, Card, Cols, Col, Tabs, Alert, Empty, Spinner, Badge, useLoad, go, fmt, baht, fmtDate, fmtDateTime, fmtPhone, fmtBirth, num, tierImg, setCurrentMember } from '../ui';
+import EarnPanel from './Earn';
 import RewardsScreen from './Rewards';
 import PackagesScreen from './Packages';
 import TierScreen from './Tier';
@@ -52,97 +52,92 @@ function ActivityList({ id }) {
   );
 }
 
-const TILES = [
-  ['earn', 'coins', 'สะสมแต้ม', 'ให้แต้มจากยอดซื้อ / แต้มพิเศษ'],
-  ['rewards', 'gift', 'สิทธิพิเศษ', 'ใช้สิทธิ์ / แลกรับสิทธิ์'],
-  ['packages', 'box', 'แพ็กเกจ', 'ใช้แพ็กเกจ / เปิดแพ็กเกจ'],
-  ['tier', 'crown', 'ระบบสมาชิก', 'ระดับและความคืบหน้า'],
-  ['info', 'idCard', 'ข้อมูลสมาชิก', 'แก้ไขโปรไฟล์ / PDPA / ประวัติแต้ม'],
-];
+const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const ACTIONS = [['rewards', 'สิทธิพิเศษ'], ['packages', 'แพ็กเกจ'], ['tier', 'ระบบสมาชิก'], ['info', 'ข้อมูลสมาชิก']];
 
-export function MemberCard({ m, compact }) {
+// การ์ดหัวของลูกค้า — ใช้ทุกหน้าที่เปิดสมาชิกอยู่ (หน้าย่อยไม่มีแถวปุ่ม)
+export function MemberHead({ data, id, actions }) {
+  const m = data.member;
+  const visits = num(m.crm_visit_count);
+  const termsOk = (data.consents || []).some((c) => c.kind === 'terms' && c.granted);
   return (
-    <div className={`mcard${compact ? ' mcard-compact' : ''}`}>
-      <div className="mcard-img"><img src={tierImg(m.tier_level)} alt={`บัตรสมาชิกระดับ ${m.tier_name || ''}`} />
-        <span className="mcard-tier">{m.tier_name || 'สมาชิก'}</span></div>
-      <div className="mcard-info">
-        <h2>{m.full_name}{m.member_status === 'suspended' && <Badge tone="red">ระงับการใช้งาน</Badge>}</h2>
-        <div className="mcard-meta"><span>{m.member_code}</span><span>{fmtPhone(m.phone)}</span></div>
-        {!compact && (
-          <dl className="kv">
-            <div><dt>วันเกิด</dt><dd>{fmtBirth(m.birth_date)}</dd></div>
-            <div><dt>มาครั้งล่าสุด</dt><dd>{fmtDate(m.crm_last_visit_at)}</dd></div>
-            <div><dt>สมาชิกตั้งแต่</dt><dd>{fmtDate(m.member_since)}</dd></div>
-            <div><dt>LINE</dt><dd>{m.line_linked ? 'เชื่อมแล้ว' : 'ยังไม่เชื่อม'}</dd></div>
-          </dl>
+    <section className="card mhead">
+      <div className="card-body">
+        <div className="mhead-top">
+          <div className="mhead-info">
+            <div className="pills">
+              <span className="pill pill-on mcard-tier">{m.tier_name || 'สมาชิก'}</span>
+              <span className="pill">{m.line_linked ? 'เชื่อม LINE แล้ว' : 'ยังไม่เชื่อม LINE'}</span>
+              <span className="pill">{termsOk ? 'PDPA รับทราบแล้ว' : 'ยังไม่มีบันทึก PDPA'}</span>
+              {m.member_status === 'suspended' && <span className="pill pill-red">ระงับการใช้งาน</span>}
+            </div>
+            <h2>{m.full_name}</h2>
+            <p className="mhead-meta">{fmtPhone(m.phone)} · {m.member_code} · วันเกิด {fmtBirth(m.birth_date)} · มาครั้งล่าสุด {fmtDate(m.crm_last_visit_at)}</p>
+          </div>
+          <div className="mcard-pts">
+            <small>แต้มคงเหลือ</small><b>{fmt(m.points_available)}</b>
+            <span>ยอดซื้อสะสม {baht(m.crm_total_spend)} · {fmt(visits)} ครั้ง{visits ? ` · เฉลี่ย ${baht(num(m.crm_total_spend) / visits)}/ครั้ง` : ''}</span>
+          </div>
+        </div>
+        {actions && (
+          <div className="btn-row">
+            {ACTIONS.map(([k, label]) => <Btn key={k} kind="ghost" className="btn-grow" onClick={() => go(`/m/${id}/${k}`)}>{label}</Btn>)}
+            <Btn kind="danger" className="btn-grow" data-act="finish" onClick={() => { setCurrentMember(null); go('/'); }}>จบรายการ</Btn>
+          </div>
         )}
       </div>
-      <div className="mcard-pts"><small>แต้มคงเหลือ</small><b>{fmt(m.points_available)}</b></div>
-    </div>
+    </section>
   );
 }
 
-function MemberHome({ data, id, isNew }) {
+function MemberHome({ data, id, reload, isNew }) {
   const m = data.member;
   const [tab, setTab] = useState('points');
-  const visits = num(m.crm_visit_count);
-  const stats = [
-    ['แต้มคงเหลือ', fmt(m.points_available)],
-    ['จำนวนครั้งที่มา', fmt(visits)],
-    ['ยอดสะสม', baht(m.crm_total_spend)],
-    ['ยอดเฉลี่ยต่อครั้ง', baht(visits ? num(m.crm_total_spend) / visits : 0)],
-  ];
+  const ann = m.anniversary_day && m.anniversary_month ? `${m.anniversary_day} ${MONTHS[m.anniversary_month - 1]}` : '—';
   return (
-    <div className="member-grid">
-      <div className="member-left">
-        {isNew && <Alert kind="ok">สมัครสมาชิกสำเร็จ — รหัสสมาชิก {m.member_code}</Alert>}
-        <Card pad={false}><MemberCard m={m} /></Card>
-        <div className="stats">{stats.map(([l, v]) => <div key={l} className="stat"><small>{l}</small><b>{v}</b></div>)}</div>
-        <Card pad={false}>
-          <div className="card-tabs"><Tabs value={tab} onChange={setTab} items={[['points', 'ประวัติการสะสมแต้ม'], ['use', 'ประวัติการใช้งาน']]} /></div>
-          <div className="card-body">{tab === 'points' ? <LedgerList rows={data.ledger} /> : <ActivityList id={id} />}</div>
-        </Card>
-      </div>
-      <div className="member-right">
-        <div className="tiles">
-          {TILES.map(([k, icon, label, sub]) => (
-            <button key={k} type="button" className="tile" onClick={() => go(`/m/${id}/${k}`)}>
-              <span className="tile-ic"><Icon name={icon} size={30} /></span><b>{label}</b><small>{sub}</small>
-            </button>
-          ))}
-        </div>
-        <Btn kind="dark" block icon="check" onClick={() => go('/')}>จบรายการ</Btn>
-      </div>
-    </div>
+    <>
+      {isNew && <Alert kind="ok">สมัครสมาชิกสำเร็จ — รหัสสมาชิก {m.member_code}</Alert>}
+      <MemberHead data={data} id={id} actions />
+      <Cols className="member-grid">
+        <Col><EarnPanel id={id} reload={reload} /></Col>
+        <Col grow={1.4}>
+          <Tabs value={tab} onChange={setTab} items={[['points', 'ประวัติการสะสมแต้ม'], ['use', 'ประวัติการใช้งาน']]} />
+          <Card>{tab === 'points' ? <LedgerList rows={data.ledger} /> : <ActivityList id={id} />}</Card>
+        </Col>
+        <Col>
+          <Card title="บัตรสมาชิก">
+            <div className="mcard-img"><img src={tierImg(m.tier_level)} alt={`บัตรสมาชิกระดับ ${m.tier_name || ''}`} /></div>
+            <p className="hint">ระดับ {m.tier_name || '—'} · {m.crm_tier_expires_at ? `ถึง ${fmtDate(m.crm_tier_expires_at)}` : 'ไม่หมดอายุ'} · สมาชิกตั้งแต่ {fmtDate(m.member_since)}</p>
+          </Card>
+          <Card title="ข้อมูลเครื่องประดับ" right={<button type="button" className="link" onClick={() => go(`/m/${id}/info`)}>แก้ไข</button>}>
+            <dl className="kv">
+              <div><dt>ไซซ์แหวน</dt><dd>{m.ring_size || '—'}</dd></div>
+              <div><dt>โลหะที่ชอบ</dt><dd>{m.pref_metal || '—'}</dd></div>
+              <div><dt>อัญมณีที่ชอบ</dt><dd>{m.pref_gems || '—'}</dd></div>
+              <div><dt>วันครบรอบ</dt><dd>{ann}</dd></div>
+            </dl>
+          </Card>
+          <Card title="โน้ตพนักงาน"><p className="note-text">{m.notes || '—'}</p></Card>
+        </Col>
+      </Cols>
+    </>
   );
 }
 
 export default function MemberRoot({ id, sub }) {
   const m = useLoad(() => api.member(id), [id]);
   const isNew = /[?&]new=1/.test(window.location.hash);
-  if (m.loading && !m.data) return <div className="page"><Spinner label="กำลังโหลดข้อมูลสมาชิก..." /></div>;
-  if (m.error) return (
-    <div className="page page-narrow"><Alert>{m.error}</Alert><Btn kind="ghost" onClick={() => go('/')}>กลับหน้าค้นหา</Btn></div>
-  );
+  if (m.loading && !m.data) return <Spinner label="กำลังโหลดข้อมูลสมาชิก..." />;
+  if (m.error) return <><Alert>{m.error}</Alert><div className="btn-row"><Btn kind="ghost" onClick={() => go('/')}>กลับหน้าค้นหา</Btn></div></>;
   const props = { id, data: m.data, reload: m.reload };
-  const SUBS = { earn: EarnScreen, rewards: RewardsScreen, packages: PackagesScreen, tier: TierScreen, info: InfoScreen };
+  const SUBS = { rewards: RewardsScreen, packages: PackagesScreen, tier: TierScreen, info: InfoScreen };
   const Sub = SUBS[sub];
-  const title = (TILES.find((t) => t[0] === sub) || [])[2];
+  if (!Sub) return <MemberHome {...props} isNew={isNew} />;
   return (
-    <div className="page">
-      {Sub ? (
-        <>
-          <button type="button" className="back-link" onClick={() => go(`/m/${id}`)}>‹ กลับหน้าสมาชิก</button>
-          <Card pad={false} className="sub-head"><MemberCard m={m.data.member} compact /></Card>
-          <h1 className="page-title">{title}</h1>
-          <Sub {...props} />
-        </>
-      ) : (
-        <>
-          <button type="button" className="back-link" onClick={() => go('/')}>‹ กลับหน้าค้นหา</button>
-          <MemberHome {...props} isNew={isNew} />
-        </>
-      )}
-    </div>
+    <>
+      <MemberHead data={m.data} id={id} />
+      <Sub {...props} />
+      <div className="btn-row"><Btn kind="ghost" onClick={() => go(`/m/${id}`)}>กลับหน้าลูกค้า</Btn></div>
+    </>
   );
 }
