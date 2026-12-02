@@ -14,6 +14,9 @@ import MemberRoot from './screens/Member';
 import QrScreen from './screens/Qr';
 import ScanScreen from './screens/Scan';
 import OverviewScreen from './screens/Overview';
+import { MembersList, MembersIO, PdpaAdmin } from './screens/AdminMembers';
+import { PointsScreen, WelcomeScreen, RewardsAdmin, PackagesAdmin } from './screens/AdminSetup';
+import { ReportsScreen, AuditScreen, FollowupScreen, ClosedScreen } from './screens/AdminMisc';
 
 function Login({ onDone, note }) {
   const [email, setEmail] = useState('');
@@ -48,7 +51,38 @@ function Login({ onDone, note }) {
   );
 }
 
-// ── แต่ละเส้นทาง: หัวข้อ คำอธิบาย เมนูที่ไฮไลท์ และปุ่มย้อนกลับ ──
+// ── แต่ละเส้นทาง: หัวข้อ คำอธิบาย เมนูที่ไฮไลท์ แท็บย่อย และปุ่มย้อนกลับ ──
+//   area  = 'front' หน้าพนักงาน / 'admin' หลังบ้าน CRM   (แบบ A ใช้เลือกแถบเมนู)
+//   nav   = เมนูของหน้าพนักงานแบบ A ที่ไฮไลท์          menu = เมนูกลุ่ม CRM ที่ไฮไลท์ (แบบ D และหลังบ้านแบบ A)
+const TABS = {
+  front: [['/', 'ค้นหาสมาชิก'], ['/register', 'สมัครสมาชิก'], ['/followup', 'ติดตามลูกค้า'], ['/qr', 'สร้าง QR Code'], ['/scan', 'ใช้โค้ดสิทธิพิเศษ']],
+  members: [['/members', 'รายชื่อสมาชิก'], ['/members/import', 'นำเข้า / ส่งออก', 1], ['/members/pdpa', 'PDPA', 1]],
+  points: [['/points', 'แต้มและระดับสมาชิก'], ['/points/welcome', 'แต้มต้อนรับและ QR']],
+  rewards: [['/rewards', 'สิทธิพิเศษ'], ['/rewards/packages', 'แพ็กเกจ'], ['/rewards/promos', 'โปรโมชัน']],
+  reports: [['/reports', 'รายงาน'], ['/reports/ai', 'ผู้ช่วย AI']],
+  settings: [['/settings', 'การเชื่อมต่อ'], ['/settings/memberapp', 'เว็บสมาชิก'], ['/settings/audit', 'สิทธิ์และประวัติการใช้งาน'], ['/settings/commission', 'คอมมิชชัน']],
+};
+// หน้าหลังบ้าน CRM: เส้นทาง → [เมนู, หัวข้อ, คำอธิบาย, เฉพาะแอดมิน, หน้าจอ]
+const ADMIN_PAGES = {
+  members: ['members', 'รายชื่อสมาชิก', 'ค้นหา กรอง และเปิดดูสมาชิก', 0, () => <MembersList />],
+  'members/import': ['members', 'นำเข้า / ส่งออก', 'นำเข้าสมาชิกและแต้มจากไฟล์ และส่งออกรายชื่อสมาชิก', 1, () => <MembersIO />],
+  'members/pdpa': ['members', 'PDPA', 'ประกาศความเป็นส่วนตัวและจำนวนผู้รับทราบ', 1, () => <PdpaAdmin />],
+  points: ['points', 'แต้มและระดับสมาชิก', 'กติกาการได้แต้ม และเกณฑ์ของระดับสมาชิก', 1, () => <PointsScreen />],
+  'points/welcome': ['points', 'แต้มต้อนรับและ QR', 'กิจกรรมต้อนรับ และ QR สะสมแต้ม', 1, () => <WelcomeScreen />],
+  rewards: ['rewards', 'สิทธิพิเศษ', 'ของรางวัล คูปอง และสมาร์ทโค้ด', 1, () => <RewardsAdmin />],
+  'rewards/packages': ['rewards', 'แพ็กเกจ', 'แพ็กเกจบริการแบบนับครั้ง', 1, () => <PackagesAdmin />],
+  'rewards/promos': ['rewards', 'โปรโมชัน', 'ส่วนลดทั้งบิลและโปรโมชันอัตโนมัติ', 1, () => <ClosedScreen k="promos" />],
+  notify: ['notify', 'การแจ้งเตือน', 'แจ้งเตือนอัตโนมัติและส่งข้อความถึงกลุ่มลูกค้า', 1, () => <ClosedScreen k="notify" />],
+  reports: ['reports', 'รายงาน CRM', 'รายงานสำเร็จรูป เปิดดูและส่งออกเป็นไฟล์', 1, () => <ReportsScreen />],
+  'reports/ai': ['reports', 'ผู้ช่วย AI', 'ถามข้อมูลลูกค้าเป็นภาษาไทย', 1, () => <ClosedScreen k="ai" />],
+  settings: ['settings', 'การเชื่อมต่อ', 'LINE SMS อีเมล Marketplace และระบบร้าน', 1, () => <ClosedScreen k="integrations" />],
+  'settings/memberapp': ['settings', 'เว็บสมาชิก', 'ปรับหน้าตาเว็บที่ลูกค้าใช้', 1, () => <ClosedScreen k="memberapp" />],
+  'settings/audit': ['settings', 'สิทธิ์และประวัติการใช้งาน', 'สิทธิ์ของแต่ละบทบาท และประวัติการตั้งค่า', 1, () => <AuditScreen />],
+  'settings/commission': ['settings', 'คอมมิชชัน', 'ชุดคอมมิชชันและสรุปยอด', 1, () => <ClosedScreen k="commission" />],
+};
+const BOOKING_URL = 'https://reserve.anakyngems.com/admin';   // หลังบ้านของเว็บจองเดิม (เมนู "การจอง" เปิดหน้านี้ในแท็บใหม่)
+const openBooking = () => window.open(BOOKING_URL, '_blank', 'noopener');
+
 const MEMBER_SUBS = {
   rewards:  { nav: 'rewards',  title: 'สิทธิพิเศษ',    sub: 'ใช้สิทธิ์ที่ลูกค้าถืออยู่ หรือแลกรับสิทธิ์ใหม่ด้วยแต้ม' },
   packages: { nav: 'packages', title: 'แพ็กเกจ',       sub: 'ใช้สิทธิ์จากแพ็กเกจที่เปิดไว้ หรือเปิดแพ็กเกจใหม่' },
@@ -56,20 +90,43 @@ const MEMBER_SUBS = {
   info:     { nav: 'member',   title: 'ข้อมูลสมาชิก',   sub: 'แก้ไขโปรไฟล์ ความยินยอม PDPA และประวัติแต้ม' },
 };
 function routeMeta(seg) {
-  if (seg[0] === 'register') return { nav: 'search', title: 'สมัครสมาชิก', sub: 'กรอกข้อมูลลูกค้าใหม่และขอความยินยอม', back: '/' };
+  const front = (m) => ({ area: 'front', menu: 'front', ...m });
+  const key = seg.slice(0, 2).join('/');
+  const ap = ADMIN_PAGES[key] || ADMIN_PAGES[seg[0]];
+  if (ap) {
+    const path = `/${ADMIN_PAGES[key] ? key : seg[0]}`;
+    return { area: 'admin', menu: ap[0], title: ap[1], sub: ap[2], adminOnly: !!ap[3], screen: ap[4], tabs: TABS[ap[0]], tab: path };
+  }
+  if (seg[0] === 'overview') return { area: 'admin', menu: 'overview', title: 'ภาพรวม CRM', sub: 'ตัวเลขสรุปสมาชิกและแต้มตามช่วงวัน' };
+  if (seg[0] === 'register') return front({ nav: 'search', title: 'สมัครสมาชิก', sub: 'กรอกข้อมูลลูกค้าใหม่และขอความยินยอม', back: '/', tabs: TABS.front, tab: '/register' });
   if (seg[0] === 'm' && seg[1]) {
     const base = `/m/${seg[1]}`; const s = MEMBER_SUBS[seg[2]];
-    return s ? { ...s, back: base, memberId: seg[1] }
-      : { nav: 'member', title: 'ลูกค้า', sub: 'ให้แต้ม ดูประวัติ และข้อมูลเครื่องประดับ', back: '/', memberId: seg[1] };
+    return front(s ? { ...s, back: base, memberId: seg[1] }
+      : { nav: 'member', title: 'ลูกค้า', sub: 'ให้แต้ม ดูประวัติ และข้อมูลเครื่องประดับ', back: '/', memberId: seg[1] });
   }
-  if (seg[0] === 'qr') return { nav: 'qr', title: 'สร้าง QR Code', sub: 'QR สะสมแต้มจากยอดใช้จ่าย หรือแต้มพิเศษ' };
-  if (seg[0] === 'scan') return { nav: 'scan', title: 'ใช้โค้ดสิทธิพิเศษ', sub: 'กรอกโค้ดคูปอง / ของรางวัล โดยไม่ต้องค้นหาสมาชิกก่อน' };
-  if (seg[0] === 'overview') return { nav: 'overview', title: 'ภาพรวม CRM', sub: 'ตัวเลขสรุปสมาชิกและแต้มตามช่วงวัน' };
-  return { nav: 'search', title: 'ค้นหาสมาชิก', sub: 'กรอกเบอร์โทร รหัสสมาชิก หรือชื่อ · หรือสมัครสมาชิกใหม่' };
+  if (seg[0] === 'followup') return front({ nav: 'followup', title: 'ติดตามลูกค้า', sub: 'ลูกค้าที่ควรติดต่อ: วันเกิด วันครบรอบ หายไปนาน สิทธิ์หรือระดับใกล้หมดอายุ', tabs: TABS.front, tab: '/followup' });
+  if (seg[0] === 'qr') return front({ nav: 'qr', title: 'สร้าง QR Code', sub: 'QR สะสมแต้มจากยอดใช้จ่าย หรือแต้มพิเศษ', tabs: TABS.front, tab: '/qr' });
+  if (seg[0] === 'scan') return front({ nav: 'scan', title: 'ใช้โค้ดสิทธิพิเศษ', sub: 'กรอกโค้ดคูปอง / ของรางวัล โดยไม่ต้องค้นหาสมาชิกก่อน', tabs: TABS.front, tab: '/scan' });
+  return front({ nav: 'search', title: 'ค้นหาสมาชิก', sub: 'กรอกเบอร์โทร รหัสสมาชิก หรือชื่อ · หรือสมัครสมาชิกใหม่', tabs: TABS.front, tab: '/' });
 }
+// แท็บย่อยของหน้า (แอดมินเห็นครบ · พนักงานไม่เห็นแท็บที่เป็นของแอดมิน)
+function PageTabs({ meta }) {
+  if (!meta.tabs) return null;
+  const tabs = meta.tabs.filter((t) => !t[2] || getRole() === 'admin');
+  if (tabs.length < 2) return null;
+  return <div className="tabs page-tabs">{tabs.map(([p, label]) => <button key={p} type="button" className={`tab${meta.tab === p ? ' on' : ''}`} onClick={() => go(p)}>{label}</button>)}</div>;
+}
+// เมนูกลุ่ม CRM ของหลังบ้าน (ใช้ทั้งแถบซ้ายแบบ D และแถบบนของหลังบ้านแบบ A) — [คีย์, ชื่อ, เส้นทาง, เฉพาะแอดมิน, ไอคอน]
+const CRM_MENUS = [
+  ['overview', 'ภาพรวม CRM', '/overview', 0, 'f07af'], ['front', 'ลูกค้าหน้าร้าน', '/', 0, 'f0935'], ['members', 'สมาชิก', '/members', 0, 'f0b58'],
+  ['points', 'แต้มและระดับ', '/points', 1, 'f09a4'], ['rewards', 'สิทธิพิเศษ', '/rewards', 1, 'f02a1'], ['notify', 'การแจ้งเตือน', '/notify', 1, 'f009c'],
+  ['booking', 'การจอง', null, 0, 'f16e1'], ['reports', 'รายงาน CRM', '/reports', 1, 'f012a'], ['settings', 'ตั้งค่า CRM', '/settings', 1, 'f08bb'],
+];
+const crmMenus = () => CRM_MENUS.filter((m) => !m[3] || getRole() === 'admin');
+const pickMenu = (m) => (m[2] ? go(m[2]) : openBooking());
 const roleLabel = () => (getRole() === 'admin' ? 'แอดมิน' : 'พนักงาน');
 
-// ═══ แบบ A — เว็บแยก: หัวเว็บ + เมนูแนวนอนด้านบน ═══
+// ═══ แบบ A — เว็บแยก: หัวเว็บ + เมนูแนวนอนด้านบน (หน้าพนักงาน กับ หลังบ้าน CRM สลับกันด้วยปุ่มในหัวเว็บ) ═══
 const A_NAV = [
   ['search', 'ค้นหา', () => '/'],
   ['member', 'ลูกค้า', (m) => m && `/m/${m}`],
@@ -77,21 +134,27 @@ const A_NAV = [
   ['packages', 'แพ็กเกจ', (m) => m && `/m/${m}/packages`],
   ['qr', 'สร้าง QR', () => '/qr'],
   ['scan', 'ใช้โค้ด', () => '/scan'],
-  ['overview', 'ภาพรวม', () => '/overview'],
+  ['followup', 'ติดตาม', () => '/followup'],
 ];
 function ShellA({ meta, member, children, onLogout }) {
+  const admin = meta.area === 'admin';
   return (
     <div className="shell-a">
       <header className="top">
-        <span className="top-brand">ANAKYN CRM<small> · สำนักงานใหญ่</small></span>
+        <span className="top-brand">ANAKYN CRM<small> · {admin ? 'หลังบ้าน' : 'สำนักงานใหญ่'}</small></span>
         <div className="top-right">
           <span className="top-who">ผู้ใช้งาน: {roleLabel()}</span>
-          <a className="btn btn-primary" href="/" title="กลับเว็บหลังบ้าน">ไปหลังบ้าน</a>
+          {admin
+            ? <button type="button" className="btn btn-primary" data-act="to-front" onClick={() => go('/')}>ไปหน้าพนักงาน</button>
+            : <button type="button" className="btn btn-primary" data-act="to-admin" onClick={() => go('/overview')}>ไปหลังบ้าน</button>}
+          <a className="btn btn-ghost" href="/" title="เว็บหลังบ้านของร้าน (ขาย สต๊อก เอกสาร)">เว็บร้าน</a>
           <button type="button" className="btn btn-ghost" data-act="logout" onClick={onLogout}>ออกจากระบบ</button>
         </div>
       </header>
       <nav className="topnav" aria-label="เมนูหลัก">
-        {A_NAV.map(([k, label, to]) => {
+        {admin ? crmMenus().filter((m) => m[0] !== 'front').map((m) => (
+          <button key={m[0]} type="button" data-nav={m[0]} className={`topnav-item${meta.menu === m[0] ? ' on' : ''}`} onClick={() => pickMenu(m)}>{m[1].replace(' CRM', '')}</button>
+        )) : A_NAV.map(([k, label, to]) => {
           const target = to(member);
           return (
             <button key={k} type="button" data-nav={k} className={`topnav-item${meta.nav === k ? ' on' : ''}`} disabled={!target}
@@ -102,6 +165,7 @@ function ShellA({ meta, member, children, onLogout }) {
       <main className="main">
         <div className="page">
           <div className="page-head"><h1>{meta.title}</h1><p>{meta.sub}</p></div>
+          {admin && <PageTabs meta={meta} />}
           {children}
         </div>
       </main>
@@ -111,7 +175,7 @@ function ShellA({ meta, member, children, onLogout }) {
 
 // ═══ แบบ D — อยู่ในเว็บหลังบ้าน: แถบเมนูซ้ายชุดเดียวกับเว็บหลังบ้าน + กลุ่ม CRM ═══
 // key = ชื่อหน้าของเว็บหลังบ้าน (กดแล้วกลับไปเปิดหน้านั้น) · crm = เส้นทางในหน้า CRM นี้
-// ★ ต้องเรียงและตั้งชื่อให้ตรงกับ MENUS ใน src/components/AppShell.jsx
+// ★ ต้องเรียงและตั้งชื่อให้ตรงกับ MENUS ใน src/components/AppShell.jsx (กลุ่ม CRM มาจาก CRM_MENUS ข้างบน)
 const ic = (hex) => String.fromCodePoint(parseInt(hex, 16));
 const D_MENUS = [
   { grp: 'ภาพรวม' },
@@ -127,10 +191,7 @@ const D_MENUS = [
   { key: 'ServiceOrder', icon: 'f0be0', label: 'ใบสั่งซ่อม' },
   { key: 'Receipt', icon: 'f0116', label: 'ใบเสร็จรับเงิน' },
   { grp: 'CRM' },
-  { crm: '/overview', nav: 'overview', icon: 'f07af', label: 'ภาพรวม CRM' },
-  { crm: '/', nav: 'front', icon: 'f0935', label: 'ลูกค้าหน้าร้าน' },
-  { crm: '/qr', nav: 'qr', icon: 'f0432', label: 'สร้าง QR Code' },
-  { crm: '/scan', nav: 'scan', icon: 'f142b', label: 'ใช้โค้ดสิทธิพิเศษ' },
+  ...CRM_MENUS.map((m) => ({ crm: m, nav: m[0], icon: m[4], label: m[1], adminOnly: !!m[3] })),
   { grp: 'อื่น ๆ' },
   { key: 'Summary', icon: 'f154e', label: 'สรุปรายงาน' },
   { key: 'AddUser', icon: 'f1371', label: 'จัดการผู้ใช้', adminOnly: true },
@@ -143,8 +204,6 @@ const openBackOffice = (key) => {
 function ShellD({ meta, children, onLogout }) {
   const [open, setOpen] = useState(false);
   const role = getRole();
-  const front = ['search', 'member', 'rewards', 'packages'].includes(meta.nav);
-  const isOn = (m) => (m.nav === 'front' ? front : m.nav === meta.nav);
   const today = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
   return (
     <div className="shell-d">
@@ -155,8 +214,8 @@ function ShellD({ meta, children, onLogout }) {
           {D_MENUS.filter((m) => !m.adminOnly || role === 'admin').map((m, i) => (m.grp
             ? <div key={`g${i}`} className="dside-grp">{m.grp}</div>
             : (
-              <button key={m.label} type="button" data-nav={m.nav} className={`dside-item${m.crm && isOn(m) ? ' on' : ''}`}
-                onClick={() => { setOpen(false); if (m.crm) go(m.crm); else openBackOffice(m.key); }}>
+              <button key={m.label} type="button" data-nav={m.nav} className={`dside-item${m.crm && m.nav === meta.menu ? ' on' : ''}`}
+                onClick={() => { setOpen(false); if (m.crm) pickMenu(m.crm); else openBackOffice(m.key); }}>
                 <span className="mci" aria-hidden="true">{ic(m.icon)}</span><span>{m.label}</span>
               </button>
             )))}
@@ -175,12 +234,7 @@ function ShellD({ meta, children, onLogout }) {
         </header>
         <main className="main">
           <div className="page">
-            {(meta.nav === 'search') && (
-              <div className="tabs page-tabs">
-                <button type="button" className={`tab${meta.title === 'ค้นหาสมาชิก' ? ' on' : ''}`} onClick={() => go('/')}>ค้นหาสมาชิก</button>
-                <button type="button" className={`tab${meta.title === 'สมัครสมาชิก' ? ' on' : ''}`} onClick={() => go('/register')}>สมัครสมาชิก</button>
-              </div>
-            )}
+            <PageTabs meta={meta} />
             <p className="page-sub">{meta.sub}</p>
             {children}
           </div>
@@ -215,9 +269,11 @@ function App() {
   else if (seg[0] === 'qr') screen = <QrScreen />;
   else if (seg[0] === 'scan') screen = <ScanScreen />;
   else if (seg[0] === 'overview') screen = <OverviewScreen />;
+  else if (seg[0] === 'followup') screen = <FollowupScreen />;
   else screen = <SearchScreen />;
 
   const meta = routeMeta(seg);
+  if (meta.screen) screen = meta.adminOnly && getRole() !== 'admin' ? <Alert kind="info">เมนูนี้สำหรับบัญชีแอดมิน</Alert> : meta.screen();
   if (meta.memberId) setCurrentMember(meta.memberId);
   return SKIN === 'd'
     ? <ShellD meta={meta} onLogout={logout}>{screen}</ShellD>

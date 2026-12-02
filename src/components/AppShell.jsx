@@ -41,21 +41,28 @@ const MENUS = [
   { key: 'Receipt',       icon: 'cash-multiple',          label: 'ใบเสร็จรับเงิน' },
   // ── CRM (ระบบสมาชิก) ── เป็นหน้าเว็บแยกที่ /crm-d/ หน้าตาเดียวกับเว็บนี้ (โค้ดอยู่ใน crm-web/)
   //    web = ลิงก์ที่จะเปิด · มีเฉพาะบนเว็บ และไม่แสดงให้บัญชี Partner
-  //    ★ แก้รายการเมนูที่นี่แล้ว ต้องแก้ D_MENUS ใน crm-web/src/main.jsx ให้ตรงกันด้วย
+  //    ★ แก้รายการเมนูที่นี่แล้ว ต้องแก้ CRM_MENUS / D_MENUS ใน crm-web/src/main.jsx ให้ตรงกันด้วย
   { grp: 'CRM', crm: true },
-  { key: 'CrmOverview',   icon: 'chart-donut',            label: 'ภาพรวม CRM',        crm: true, web: '/crm-d/#/overview' },
-  { key: 'CrmFront',      icon: 'account-search-outline', label: 'ลูกค้าหน้าร้าน',     crm: true, web: '/crm-d/#/' },
-  { key: 'CrmQr',         icon: 'qrcode',                 label: 'สร้าง QR Code',     crm: true, web: '/crm-d/#/qr' },
-  { key: 'CrmScan',       icon: 'ticket-percent-outline', label: 'ใช้โค้ดสิทธิพิเศษ',  crm: true, web: '/crm-d/#/scan' },
+  { key: 'CrmOverview',   icon: 'chart-donut',            label: 'ภาพรวม CRM',     crm: true, web: '/crm-d/#/overview' },
+  { key: 'CrmFront',      icon: 'account-search-outline', label: 'ลูกค้าหน้าร้าน',  crm: true, web: '/crm-d/#/' },
+  { key: 'CrmMembers',    icon: 'account-group-outline',  label: 'สมาชิก',         crm: true, web: '/crm-d/#/members' },
+  { key: 'CrmPoints',     icon: 'star-circle-outline',    label: 'แต้มและระดับ',    crm: true, web: '/crm-d/#/points',   adminOnly: true },
+  { key: 'CrmRewards',    icon: 'gift-outline',           label: 'สิทธิพิเศษ',      crm: true, web: '/crm-d/#/rewards',  adminOnly: true },
+  { key: 'CrmNotify',     icon: 'bell-outline',           label: 'การแจ้งเตือน',    crm: true, web: '/crm-d/#/notify',   adminOnly: true },
+  { key: 'CrmBooking',    icon: 'calendar-clock-outline', label: 'การจอง',         crm: true, web: 'https://reserve.anakyngems.com/admin', newTab: true },
+  { key: 'CrmReports',    icon: 'chart-line',             label: 'รายงาน CRM',     crm: true, web: '/crm-d/#/reports',  adminOnly: true },
+  { key: 'CrmSettings',   icon: 'cog-outline',            label: 'ตั้งค่า CRM',      crm: true, web: '/crm-d/#/settings', adminOnly: true },
   { grp: 'อื่น ๆ' },
   { key: 'Summary',       icon: 'chart-box-outline',      label: 'สรุปรายงาน' },
   { key: 'AddUser',       icon: 'account-cog-outline',    label: 'จัดการผู้ใช้', adminOnly: true },
 ];
 
 // เปิดหน้าเว็บแยก (เมนูกลุ่ม CRM) — ออกจากแอปนี้ไปทั้งหน้า
-function openWeb(url) {
+function openWeb(url, newTab) {
   setDrawer(false);
-  if (typeof window !== 'undefined') window.location.href = url;
+  if (typeof window === 'undefined') return;
+  if (newTab) window.open(url, '_blank', 'noopener');   // เว็บจองเดิม — เปิดแท็บใหม่ ไม่ออกจากเว็บนี้
+  else window.location.href = url;
 }
 
 function NavList({ active, role, onPick, onLogout }) {
@@ -77,7 +84,7 @@ function NavList({ active, role, onPick, onLogout }) {
             <TouchableOpacity
               key={m.key}
               dataSet={{ hov: 'nav', on: on ? '1' : '0' }}
-              onPress={() => (m.web ? openWeb(m.web) : onPick(m.key))}
+              onPress={() => (m.web ? openWeb(m.web, m.newTab) : onPick(m.key))}
               style={[S.navItem, on && S.navItemOn]}
               activeOpacity={0.75}
             >

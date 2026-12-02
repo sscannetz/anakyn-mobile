@@ -80,4 +80,21 @@ export const api = {
   qrCancel: (id) => request(`/crm/qr/${id}/cancel`, { method: 'POST', body: {} }),
   qrTemplates: () => request('/crm/qr/templates'),
   qrSaveTemplate: (data) => request('/crm/qr/templates', { method: 'POST', body: data }),
+
+  // ── งานจัดการ CRM (ส่วนใหญ่เฉพาะแอดมิน — ระบบหลังบ้านเป็นคนกันสิทธิ์) ──
+  listMembers: (o) => request('/crm/members' + q(o)),
+  setStatus: (id, status) => request(`/crm/members/${id}/status`, { method: 'PATCH', body: { status } }),
+  followups: () => request('/crm/followups'),
+  setRule: (data) => request('/crm/rules', { method: 'POST', body: data }),
+  welcome: () => request('/crm/welcome'),
+  setWelcome: (data) => request('/crm/welcome', { method: 'POST', body: data }),
+  updateTier: (id, data) => request(`/crm/tiers/${id}`, { method: 'PATCH', body: data }),
+  setTierRewards: (id, items) => request(`/crm/tiers/${id}/rewards`, { method: 'PUT', body: { items } }),
+  rewardsAll: () => request('/crm/rewards?all=1'),
+  saveReward: (id, data) => request(id ? `/crm/rewards/${id}` : '/crm/rewards', { method: id ? 'PATCH' : 'POST', body: data }),
+  packagesAll: () => request('/crm/packages?all=1'),
+  savePackage: (id, data) => request(id ? `/crm/packages/${id}` : '/crm/packages', { method: id ? 'PATCH' : 'POST', body: data }),
+  reports: () => request('/crm/reports'),
+  report: (key, days) => request(`/crm/reports/${key}` + q({ days })),
+  audit: (page) => request('/crm/audit' + q({ page })),
 };

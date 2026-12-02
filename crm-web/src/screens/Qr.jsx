@@ -203,7 +203,7 @@ export default function QrScreen() {
   const list = useLoad(() => api.qrList(), []);
   return (
     <>
-      <Tabs value={tab} onChange={setTab} items={[['create', 'สร้าง QR Code'], ['history', 'ประวัติการทำรายการ']]} />
+      <Tabs value={tab} onChange={setTab} items={[['create', 'สร้างใหม่'], ['history', 'ประวัติการทำรายการ']]} />
       {tab === 'create'
         ? <CreateTab last={last} onCreated={(q) => { setLast(q); list.reload(); }} onCleared={() => { setLast(null); list.reload(); }} />
         : <Card><History list={list} onShow={setShow} onCancelled={(qid) => { if (last && last.id === qid) setLast(null); }} /></Card>}

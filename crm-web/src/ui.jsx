@@ -2,6 +2,7 @@
 // ui.jsx — ชิ้นส่วนที่ใช้ร่วมกันทุกหน้า + ตัวช่วยจัดรูปแบบ
 // ═══════════════════════════════════════════════════════════════
 import { useEffect, useState, useCallback } from 'react';
+import { getRole } from './api';
 
 // ── จัดรูปแบบ ──
 export const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -120,6 +121,53 @@ export function Confirm({ title, children, okLabel = 'ยืนยัน', busy,
       <Alert>{error}</Alert>
     </Modal>
   );
+}
+
+export const isAdmin = () => getRole() === 'admin';
+
+// ฟอร์มจากรายการช่อง: fields = [{ k, label, type: 'text' | 'number' | 'date' | 'textarea' | 'select' | 'check', opts: [[ค่า, ป้าย]], hint, span, placeholder }]
+export function AutoForm({ fields, value, onChange }) {
+  return (
+    <div className="form-grid">
+      {fields.map((f) => {
+        const v = value[f.k];
+        if (f.type === 'check') return (
+          <label key={f.k} className={`check${f.span ? ' span-2' : ''}`}><input type="checkbox" checked={!!v} onChange={(e) => onChange(f.k, e.target.checked)} /><span>{f.label}</span></label>
+        );
+        const common = { className: 'input', value: v === null || v === undefined ? '' : v, placeholder: f.placeholder, 'aria-label': f.label };
+        return (
+          <div key={f.k} className={f.span ? 'span-2' : undefined}>
+            <Field label={f.label} hint={f.hint}>
+              {f.type === 'select' ? <select {...common} onChange={(e) => onChange(f.k, e.target.value)}>{f.opts.map(([ov, ol]) => <option key={ov} value={ov}>{ol}</option>)}</select>
+                : f.type === 'textarea' ? <textarea {...common} rows={3} onChange={(e) => onChange(f.k, e.target.value)} />
+                : <input {...common} type={f.type === 'date' ? 'date' : 'text'} inputMode={f.type === 'number' ? 'decimal' : undefined}
+                    onChange={(e) => onChange(f.k, f.type === 'number' ? e.target.value.replace(/[^0-9.]/g, '') : e.target.value)} />}
+            </Field>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ตารางข้อมูล: columns = [[key, หัวตาราง, ตัวแปลงค่า?]] · เลื่อนแนวนอนได้เมื่อจอแคบ
+export function Table({ columns, rows, empty = 'ไม่มีข้อมูล' }) {
+  if (!rows.length) return <Empty>{empty}</Empty>;
+  return (
+    <div className="table-wrap"><table className="table">
+      <thead><tr>{columns.map(([k, label]) => <th key={k}>{label}</th>)}</tr></thead>
+      <tbody>{rows.map((r, i) => <tr key={r.id || i}>{columns.map(([k, , render]) => <td key={k}>{render ? render(r) : (r[k] === null || r[k] === undefined || r[k] === '' ? '—' : typeof r[k] === 'number' ? fmt(r[k]) : String(r[k]))}</td>)}</tr>)}</tbody>
+    </table></div>
+  );
+}
+
+// ส่งออกเป็นไฟล์ CSV (เปิดใน Excel ได้ ภาษาไทยไม่เพี้ยน) · กันสูตรแฝงในเซลล์ด้วย ' นำหน้า
+export function downloadCsv(name, columns, rows) {
+  const cell = (v) => { let t = v === null || v === undefined ? '' : String(v); if (/^[=+\-@]/.test(t) && !/^-?[0-9.,]+$/.test(t)) t = `'${t}`; return `"${t.replace(/"/g, '""')}"`; };
+  const text = [columns.map(([, label]) => cell(label)).join(','), ...rows.map((r) => columns.map(([k]) => cell(r[k])).join(','))].join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
 // โหลดข้อมูลแบบมีสถานะ: { data, error, loading, reload }

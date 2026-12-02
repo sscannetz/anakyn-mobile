@@ -209,7 +209,8 @@ textarea.input { resize: vertical; }
 .row-pts { font-weight: 500; white-space: nowrap; color: var(--num); }
 .row-pts.plus { color: var(--ok); } .row-pts.minus { color: var(--danger); }
 .row-num { font-weight: 500; white-space: nowrap; color: var(--num); }
-.row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.row-actions .badge { flex: none; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
 .rcard { background: var(--card); border: var(--card-bd); box-shadow: var(--card-sh); border-radius: var(--r); padding: 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .rcard.off { color: var(--muted); }
@@ -220,6 +221,27 @@ textarea.input { resize: vertical; }
 .rcard-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; flex-wrap: wrap; }
 .rcard-actions .btn { flex: 1 1 100px; }
 .pk-items { margin: 0; padding-left: 18px; font-size: 15px; }
+
+/* หลังบ้าน CRM: ตาราง ตัวกรอง ตัวแบ่งหน้า */
+.table-wrap { overflow-x: auto; }
+.table { border-collapse: collapse; width: 100%; font-size: 15px; }
+.table th, .table td { padding: 11px 12px; text-align: left; white-space: nowrap; border-top: 1px solid var(--line); vertical-align: middle; }
+.table th { border-top: 0; background: var(--soft); color: var(--muted); font-weight: 500; font-size: 14px; }
+.table td .btn-sm { min-height: 36px; }
+.report-card .table td, .table td:has(.small) { white-space: normal; }
+.small { font-size: 13px; }
+.filter-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.filter-row .field { flex: 1 1 200px; }
+.pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.stats-5 { grid-template-columns: repeat(5, 1fr); }
+.items-ed { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 6px; }
+.items-row { display: flex; gap: 8px; align-items: center; }
+.items-row select { flex: 1; }
+.items-qty { width: 84px; flex: none; text-align: center; }
+.scroll-box { max-height: 420px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--rin); padding: 12px 14px; }
+.plain { margin: 6px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
+.closed-card .alert { align-self: stretch; }
+label.btn { cursor: pointer; }
 
 /* ระดับสมาชิก */
 .tier-now { display: flex; flex-direction: column; gap: 10px; }
@@ -290,6 +312,8 @@ textarea.input { resize: vertical; }
   .dhead-title span { display: none; }
   .form-grid, .two-col { grid-template-columns: 1fr; }
   .stats { grid-template-columns: 1fr 1fr; }
+  .stats-5 { grid-template-columns: 1fr 1fr; }
+  .items-row { flex-wrap: wrap; }
   .mhead-info h2 { font-size: 24px; }
   .mcard-pts { text-align: center; flex: 1 1 100%; }
   .tier-item { grid-template-columns: 90px 1fr; }

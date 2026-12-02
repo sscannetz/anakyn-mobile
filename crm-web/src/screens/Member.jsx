@@ -7,6 +7,7 @@ import RewardsScreen from './Rewards';
 import PackagesScreen from './Packages';
 import TierScreen from './Tier';
 import InfoScreen from './Info';
+import { MemberAdminBox } from './AdminMembers';
 
 export const LEDGER_LABEL = {
   earn: 'สะสมแต้ม', bonus: 'แต้มพิเศษ', welcome: 'แต้มต้อนรับ', game: 'แต้มจากเกม', redeem: 'แลกสิทธิพิเศษ',
@@ -118,6 +119,7 @@ function MemberHome({ data, id, reload, isNew }) {
             </dl>
           </Card>
           <Card title="โน้ตพนักงาน"><p className="note-text">{m.notes || '—'}</p></Card>
+          <MemberAdminBox id={id} m={m} reload={reload} />
         </Col>
       </Cols>
     </>
