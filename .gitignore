@@ -11,3 +11,6 @@ npm-debug.*
 web-build/
 .env
 .env.local
+
+# ภาพหน้าจอจากชุดทดสอบหน้าบ้าน CRM
+crm-web/test/shots/
