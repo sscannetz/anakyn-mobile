@@ -222,6 +222,16 @@ textarea.input { resize: vertical; }
 .rcard-actions .btn { flex: 1 1 100px; }
 .pk-items { margin: 0; padding-left: 18px; font-size: 15px; }
 
+/* กราฟแท่ง (ภาพรวม) — แท่งล่าสุดใช้สีหลักของแต่ละแบบ */
+.bars { display: flex; align-items: flex-end; gap: 16px; height: 190px; }
+.bar-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 6px; text-align: center; }
+.bar { background: #c9cacd; border-radius: 4px 4px 0 0; min-height: 3px; }
+.skin-d .bar { background: #e8d5d9; }
+.bar.now { background: var(--pri); }
+.bar-val { font-size: 14px; }
+.bar-label { font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kv .span-2 { grid-column: 1 / -1; }
+
 /* หลังบ้าน CRM: ตาราง ตัวกรอง ตัวแบ่งหน้า */
 .table-wrap { overflow-x: auto; }
 .table { border-collapse: collapse; width: 100%; font-size: 15px; }

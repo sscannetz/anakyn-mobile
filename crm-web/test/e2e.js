@@ -34,7 +34,7 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   ok('ล็อกอินพนักงาน → หน้าค้นหา', (await txt()).includes('ค้นหาสมาชิก'));
   ok('ใช้หน้าตาถูกแบบ', await page.evaluate((k) => document.body.classList.contains('skin-' + k), SKIN));
   if (SKIN === 'a') {
-    ok('A: เมนูบน 7 รายการ + ปุ่มไปหลังบ้าน', await page.locator('.topnav-item').count() === 7 && await page.locator('.top a[href="/"]').count() === 1);
+    ok('A: เมนูบน 9 รายการ (7 ตามแบบ + สร้าง QR / ใช้โค้ด) + ปุ่มไปหลังบ้าน', await page.locator('.topnav-item').count() === 9 && await page.locator('.top a[href="/"]').count() === 1);
     ok('A: ยังไม่เปิดลูกค้า → เมนู ลูกค้า/สิทธิพิเศษ/แพ็กเกจ กดไม่ได้', await page.locator('.topnav-item:disabled').count() === 3);
   } else {
     ok('D: แถบเมนูมีเมนูหลังบ้านเดิม + กลุ่ม CRM ของพนักงาน 4 รายการ', await page.locator('.dside-item').count() === 15 && await page.locator('.dside-item[data-nav]').count() === 4 && (await page.locator('.dside').innerText()).includes('บันทึกขาย'));
@@ -260,7 +260,7 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   await shot('17-search-name');
   await page.click('.result-row .btn'); await page.waitForSelector('.member-grid');
   ok('กดเปิดจากผลการค้นหา → หน้าลูกค้า', true);
-  await page.click(SKIN === 'a' ? '[data-act=to-admin]' : '[data-nav=overview]'); await page.waitForSelector('.stats-4');
+  await page.click(SKIN === 'a' ? '[data-act=to-admin]' : '[data-nav=overview]'); await page.waitForSelector('.stats-5');
   t = await txt();
   ok('ภาพรวม: สมาชิก 2 + ระดับ', t.includes('สมาชิกทั้งหมด') && t.includes('SIGNATURE') && t.includes('ทดสอบ สมาชิกหนึ่ง'));
   await shot('18-overview');
@@ -279,7 +279,7 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
     await page.click('.dhead-btn.only-narrow'); await page.waitForTimeout(350);
     ok('D มือถือ: กดขีดสามขีด → ลิ้นชักเปิด', await page.evaluate(() => document.querySelector('.dside').getBoundingClientRect().left === 0));
     await page.screenshot({ path: `${SHOT}/m-drawer.png` });
-    await page.click('.dside-item[data-nav=overview]'); await page.waitForSelector('.stats-4'); await page.waitForTimeout(350);
+    await page.click('.dside-item[data-nav=overview]'); await page.waitForSelector('.stats-5'); await page.waitForTimeout(350);
     ok('D มือถือ: เลือกเมนูแล้วลิ้นชักปิด', await page.evaluate(() => document.querySelector('.dside').getBoundingClientRect().right <= 0));
   }
   await page.setViewportSize({ width: 1280, height: 860 });

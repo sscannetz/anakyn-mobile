@@ -20,7 +20,7 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   // ── พนักงาน: เห็นเฉพาะเมนูที่ใช้ได้ ──
   await login('staff@test.local');
   if (SKIN === 'd') ok('D พนักงาน: กลุ่ม CRM เหลือ 4 เมนู (ไม่มีเมนูของแอดมิน)', await page.locator('.dside-item[data-nav]').count() === 4 && !(await page.locator('.dside').innerText()).includes('ตั้งค่า CRM'));
-  else { await page.click('[data-act=to-admin]'); await page.waitForSelector('.stats-4'); ok('A พนักงาน: หลังบ้านมี 3 เมนู (ภาพรวม สมาชิก การจอง)', await page.locator('.topnav-item').count() === 3); }
+  else { await page.click('[data-act=to-admin]'); await page.waitForSelector('.stats-5'); ok('A พนักงาน: หลังบ้านมี 5 เมนู (ภาพรวม ข้อมูลสมาชิก คลัง การขาย การจอง)', await page.locator('.topnav-item').count() === 5); }
   await to('points'); ok('พนักงานเปิดหน้าของแอดมิน → แจ้งว่าเป็นเมนูแอดมิน', (await txt()).includes('เมนูนี้สำหรับบัญชีแอดมิน'));
   await to('members'); ok('พนักงานดูรายชื่อสมาชิกได้ แต่ไม่มีแท็บนำเข้า/PDPA', (await txt()).includes('ทั้งหมด 0 รายการ') && await page.locator('.page-tabs').count() === 0);
   await page.click('[data-act=logout]'); await page.waitForSelector('input[type=password]');
@@ -28,7 +28,7 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   // ── แอดมิน ──
   await login('admin@test.local');
   if (SKIN === 'd') ok('D แอดมิน: กลุ่ม CRM ครบ 9 เมนูตามแบบ', await page.locator('.dside-item[data-nav]').count() === 9, await page.locator('.dside-item[data-nav]').allInnerTexts());
-  else { await page.click('[data-act=to-admin]'); await page.waitForSelector('.stats-4'); ok('A แอดมิน: หลังบ้านมี 8 เมนู + ปุ่มไปหน้าพนักงาน', await page.locator('.topnav-item').count() === 8 && await page.locator('[data-act=to-front]').count() === 1); }
+  else { await page.click('[data-act=to-admin]'); await page.waitForSelector('.stats-5'); ok('A แอดมิน: หลังบ้านครบ 13 เมนูตามแบบ + ปุ่มไปหน้าพนักงาน', (await page.locator('.topnav-item').allInnerTexts()).join('|') === 'ภาพรวม|ข้อมูลสมาชิก|บัญชี|รายการที่สร้าง|แอปพลิเคชัน|รายงาน|กิจกรรม|คลัง|การแจ้งเตือน|โปรโมชัน|การขาย|การจอง|ผู้ช่วย AI' && await page.locator('[data-act=to-front]').count() === 1); }
 
   // สิทธิพิเศษ
   await to('rewards'); await page.click('button:has-text("สร้างสิทธิพิเศษ")'); await page.waitForSelector('.modal');
@@ -36,6 +36,7 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   ok('สร้างสิทธิพิเศษไม่กรอกชื่อ → เตือน', (await page.locator('.modal .alert-err').innerText()).includes('กรุณากรอกชื่อสิทธิพิเศษ'));
   await field('ชื่อ (ไทย) *').fill('ส่วนลดทดสอบ 500'); await field('ราคาแลก (แต้ม)').fill('5'); await field('ส่วนลด').selectOption('baht'); await field('มูลค่าส่วนลด').fill('500');
   await page.click('.modal-foot .btn-primary'); await page.waitForFunction(() => !document.querySelector('.modal'));
+  await page.waitForFunction((t) => document.querySelector('.page').innerText.includes(t), 'ส่วนลดทดสอบ 500', { timeout: 6000 }).catch(() => {});
   ok('สร้างสิทธิพิเศษสำเร็จ ขึ้นในตาราง', (await txt()).includes('ส่วนลดทดสอบ 500') && (await txt()).includes('5 แต้ม'));
   await page.click('.table .link:has-text("ส่วนลดทดสอบ 500")'); await page.waitForSelector('.modal');
   ok('เปิดแก้ไข → ฟอร์มเติมค่าเดิม', await field('ราคาแลก (แต้ม)').inputValue() === '5' && await field('ส่วนลด').inputValue() === 'baht');
@@ -51,6 +52,7 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   ok('แพ็กเกจไม่มีสิทธิ์ → เตือน', (await page.locator('.modal .alert-err').innerText()).includes('อย่างน้อย 1 รายการ'));
   await page.click('.modal button:has-text("+ เพิ่มรายการ")'); await page.selectOption('.items-row select', { label: 'ส่วนลดทดสอบ 500' }); await page.fill('.items-qty', '2');
   await page.click('.modal-foot .btn-primary'); await page.waitForFunction(() => !document.querySelector('.modal'));
+  await page.waitForFunction((t) => document.querySelector('.page').innerText.includes(t), 'แพ็กเกจทดสอบ', { timeout: 6000 }).catch(() => {});
   ok('สร้างแพ็กเกจสำเร็จ', (await txt()).includes('แพ็กเกจทดสอบ') && (await txt()).includes('ส่วนลดทดสอบ 500 ×2'));
 
   // กติกาแต้ม / ระดับ / แต้มต้อนรับ
@@ -65,6 +67,7 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   await page.click('.table .link:has-text("SIGNATURE")'); await page.waitForSelector('.modal');
   ok('แก้ระดับ: เติมเกณฑ์เดิม + สิทธิ์ที่แจก 2 รายการ', await field('รักษาระดับ: ยอดขั้นต่ำ (บาท)').inputValue() === '20000' && await page.locator('.items-row').count() === 2);
   await field('รักษาระดับ: ยอดขั้นต่ำ (บาท)').fill('25000'); await page.click('.modal-foot .btn-primary'); await page.waitForFunction(() => !document.querySelector('.modal'));
+  await page.waitForFunction((t) => document.querySelector('.page').innerText.includes(t), '฿25,000', { timeout: 6000 }).catch(() => {});
   const sig = await page.locator('.table tr:has-text("SIGNATURE")').first().innerText();
   ok('แก้เกณฑ์รักษาระดับ SIGNATURE เป็น 25,000 และสิทธิ์เดิมยังครบ', sig.includes('฿25,000') && sig.includes('BIRTHDAY PRIVILEDGE') && sig.includes('×2'), sig);
   const vd = await page.evaluate(async () => (await (await fetch('/api/crm/tiers', { headers: { authorization: 'Bearer ' + localStorage.getItem('anakyn_token') } })).json()).find((t) => t.level === 2).rewards.map((r) => r.valid_days));
@@ -131,6 +134,16 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   ok('PDPA: เวอร์ชันปัจจุบัน + จำนวนผู้รับทราบ 2 + ข้อความประกาศ', (await txt()).includes('20261202.001') && (await txt()).includes('ใช้งานอยู่') && (await page.locator('.scroll-box').innerText()).includes('ผู้ควบคุมข้อมูลส่วนบุคคล'));
 
   // เมนูที่ยังไม่เปิดใช้: บอกชัด ไม่มีปุ่มหลอก
+  await to('overview'); await page.waitForSelector('.bars .bar');
+  const ov = await txt();
+  ok('ภาพรวมตามแบบ: ตัวเลข 5 ช่อง + กราฟ 4 แท่ง + ควรติดต่อ + สมาชิกตามกลุ่ม', await page.locator('.stats-5 .stat').count() === 5 && await page.locator('.bars .bar').count() === 4 && ov.includes('ควรติดต่อสัปดาห์นี้') && ov.includes('สมาชิกตามกลุ่ม') && ov.includes('หญิง / ชาย / ไม่ระบุ') && ov.includes('1 / 0 / 1') && ov.includes('2 จาก 2') && ov.includes('จำนวนบิลที่ให้แต้ม'), ov.slice(0, 400));
+  if (SKIN === 'a') {
+    await to('settings/audit'); ok('A: พนักงานและสิทธิ์อยู่ใต้เมนู บัญชี + แท็บ 5', (await page.locator('.topnav-item.on').innerText()) === 'บัญชี' && await page.locator('.page-tabs .tab').count() === 5);
+    await to('points/welcome'); ok('A: แต้มต้อนรับอยู่ใต้เมนู กิจกรรม', (await page.locator('.topnav-item.on').innerText()) === 'กิจกรรม');
+    await to('rewards'); await page.click('.page-tabs .tab:has-text("สินค้า")'); await page.waitForURL(BASE + '/');
+    ok('A: แท็บ สินค้า → กลับไปเว็บหลังบ้านร้าน หน้าสต๊อกสินค้า', await page.evaluate(() => sessionStorage.getItem('anakyn_goto')) === 'Inventory');
+    await to('settings/shop'); ok('A: ตั้งค่าร้าน ยังไม่เปิดใช้', (await page.locator('.closed-card').innerText()).includes('ยังไม่เปิดใช้'));
+  }
   for (const r of ['notify', 'rewards/promos', 'reports/ai', 'settings', 'settings/memberapp', 'settings/commission']) {
     await to(r);
     ok(`ยังไม่เปิดใช้: ${r}`, (await page.locator('.closed-card').innerText()).includes('ยังไม่เปิดใช้') && (await txt()).includes('ต้องเตรียมอะไรก่อน') && await page.locator('.closed-card button, .closed-card input').count() === 0);
