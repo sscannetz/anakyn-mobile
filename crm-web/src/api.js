@@ -97,4 +97,6 @@ export const api = {
   reports: () => request('/crm/reports'),
   report: (key, days) => request(`/crm/reports/${key}` + q({ days })),
   audit: (page) => request('/crm/audit' + q({ page })),
+  redemptionsAll: (o) => request('/crm/redemptions' + q(o)),
+  chart: (o) => request('/crm/chart' + q(o)),
 };

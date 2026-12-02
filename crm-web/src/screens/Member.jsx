@@ -56,8 +56,8 @@ function ActivityList({ id }) {
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const ACTIONS = [['rewards', 'สิทธิพิเศษ'], ['packages', 'แพ็กเกจ'], ['tier', 'ระบบสมาชิก'], ['info', 'ข้อมูลสมาชิก']];
 
-// การ์ดหัวของลูกค้า — ใช้ทุกหน้าที่เปิดสมาชิกอยู่ (หน้าย่อยไม่มีแถวปุ่ม)
-export function MemberHead({ data, id, actions }) {
+// การ์ดหัวของลูกค้า — ใช้ทุกหน้าที่เปิดสมาชิกอยู่ (หน้าย่อยไม่มีแถวปุ่ม · children = แถวปุ่มที่หน้านั้นกำหนดเอง)
+export function MemberHead({ data, id, actions, children }) {
   const m = data.member;
   const visits = num(m.crm_visit_count);
   const termsOk = (data.consents || []).some((c) => c.kind === 'terms' && c.granted);
@@ -80,6 +80,7 @@ export function MemberHead({ data, id, actions }) {
             <span>ยอดซื้อสะสม {baht(m.crm_total_spend)} · {fmt(visits)} ครั้ง{visits ? ` · เฉลี่ย ${baht(num(m.crm_total_spend) / visits)}/ครั้ง` : ''}</span>
           </div>
         </div>
+        {children && <div className="btn-row">{children}</div>}
         {actions && (
           <div className="btn-row">
             {ACTIONS.map(([k, label]) => <Btn key={k} kind="ghost" className="btn-grow" onClick={() => go(`/m/${id}/${k}`)}>{label}</Btn>)}

@@ -152,6 +152,7 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
 
   // ── ระบบสมาชิก ──
   await page.goto(memberUrl + '/tier'); await page.waitForSelector('.prog');
+  await page.waitForFunction(() => document.querySelectorAll('.tier-item').length === 4, null, { timeout: 5000 }).catch(() => {});   // รายการระดับโหลดแยกจากความคืบหน้า
   t = await txt();
   ok('ความคืบหน้าขึ้นระดับ 45,500/100,000', t.includes('ขึ้นระดับ SIGNATURE') && t.includes('฿45,500 / ฿100,000') && t.includes('ซื้อเพิ่มอีก ฿54,500'));
   ok('รายการระดับครบ 4', await page.locator('.tier-item').count() === 4 && t.includes('LEGACY'));

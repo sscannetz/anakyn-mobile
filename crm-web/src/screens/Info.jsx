@@ -6,7 +6,7 @@ import { LedgerList } from './Member';
 
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
-function ProfileForm({ id, m, reload }) {
+export function ProfileForm({ id, m, reload }) {
   const init = () => ({
     full_name: m.full_name || '', email: m.email || '', birth_date: ymd(m.birth_date), gender: m.gender || '', address: m.address || '',
     anniversary_month: m.anniversary_month || '', anniversary_day: m.anniversary_day || '', ring_size: m.ring_size || '',

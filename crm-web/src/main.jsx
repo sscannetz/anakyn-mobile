@@ -15,7 +15,8 @@ import QrScreen from './screens/Qr';
 import ScanScreen from './screens/Scan';
 import OverviewScreen from './screens/Overview';
 import { MembersList, MembersIO, PdpaAdmin } from './screens/AdminMembers';
-import { PointsScreen, WelcomeScreen, RewardsAdmin, PackagesAdmin } from './screens/AdminSetup';
+import MemberDetail from './screens/AdminMember';
+import { PointsScreen, WelcomeScreen, RewardsAdmin, RewardEdit, PackagesAdmin } from './screens/AdminSetup';
 import { ReportsScreen, AuditScreen, FollowupScreen, ClosedScreen } from './screens/AdminMisc';
 
 function Login({ onDone, note }) {
@@ -62,18 +63,20 @@ const TABS = {
   reports: [['/reports', 'รายงาน'], ['/reports/ai', 'ผู้ช่วย AI']],
   settings: [['/settings', 'การเชื่อมต่อ'], ['/settings/memberapp', 'เว็บสมาชิก'], ['/settings/audit', 'สิทธิ์และประวัติการใช้งาน'], ['/settings/commission', 'คอมมิชชัน']],
 };
-// หน้าหลังบ้าน CRM: เส้นทาง → [เมนู, หัวข้อ, คำอธิบาย, เฉพาะแอดมิน, หน้าจอ]
+// หน้าหลังบ้าน CRM: เส้นทาง → [เมนู, หัวข้อ, คำอธิบาย, เฉพาะแอดมิน, หน้าจอ, แท็บที่ไฮไลท์และปุ่มย้อนกลับ (เฉพาะหน้าย่อยที่เปิดจากหน้ารายการ)]
 const ADMIN_PAGES = {
   members: ['members', 'รายชื่อสมาชิก', 'ค้นหา กรอง และเปิดดูสมาชิก', 0, () => <MembersList />],
+  'members/v': ['members', 'ข้อมูลสมาชิกแบบละเอียด', 'โปรไฟล์ กิจกรรม และการปรับแต้ม', 0, (seg) => <MemberDetail key={seg[2]} id={seg[2]} />, '/members'],   // #/members/v/<id>
   'members/import': ['members', 'นำเข้าข้อมูล', 'นำเข้าสมาชิกและแต้มจากไฟล์ และส่งออกรายชื่อสมาชิก', 1, () => <MembersIO />],
   'members/pdpa': ['members', 'แบบฟอร์มและ PDPA', 'ประกาศความเป็นส่วนตัวและจำนวนผู้รับทราบ', 1, () => <PdpaAdmin />],
   points: ['points', 'แต้มและระดับสมาชิก', 'กติกาการได้แต้ม และเกณฑ์ของระดับสมาชิก', 1, () => <PointsScreen />],
   'points/welcome': ['points', 'แต้มต้อนรับและ QR', 'กิจกรรมต้อนรับ และ QR สะสมแต้ม', 1, () => <WelcomeScreen />],
   rewards: ['rewards', 'สิทธิพิเศษ', 'ของรางวัล คูปอง และสมาร์ทโค้ด', 1, () => <RewardsAdmin />],
+  'rewards/edit': ['rewards', 'สร้าง / แก้ไขสิทธิพิเศษ', 'ข้อมูล การแลก และวันหมดอายุ', 1, (seg) => <RewardEdit key={seg[2]} id={seg[2]} />, '/rewards'],   // #/rewards/edit/new หรือ <id>
   'rewards/packages': ['rewards', 'แพ็กเกจ', 'แพ็กเกจบริการแบบนับครั้ง', 1, () => <PackagesAdmin />],
   'rewards/promos': ['rewards', 'โปรโมชัน', 'ส่วนลดทั้งบิลและโปรโมชันอัตโนมัติ', 1, () => <ClosedScreen k="promos" />],
   notify: ['notify', 'การแจ้งเตือน', 'แจ้งเตือนอัตโนมัติและส่งข้อความถึงกลุ่มลูกค้า', 1, () => <ClosedScreen k="notify" />],
-  reports: ['reports', 'รายงาน CRM', 'รายงานสำเร็จรูป เปิดดูและส่งออกเป็นไฟล์', 1, () => <ReportsScreen />],
+  reports: ['reports', 'รายงาน CRM', 'รายงานสำเร็จรูปและตัวสร้างกราฟ', 1, () => <ReportsScreen />],
   'reports/ai': ['reports', 'ผู้ช่วย AI', 'ถามข้อมูลลูกค้าเป็นภาษาไทย', 1, () => <ClosedScreen k="ai" />],
   settings: ['settings', 'การเชื่อมต่อ', 'LINE SMS อีเมล Marketplace และระบบร้าน', 1, () => <ClosedScreen k="integrations" />],
   'settings/memberapp': ['settings', 'เว็บสมาชิก', 'ปรับหน้าตาเว็บที่ลูกค้าใช้', 1, () => <ClosedScreen k="memberapp" />],
@@ -93,7 +96,7 @@ const A_TABS = {
   account: [['/points', 'แต้มและระดับสมาชิก'], ['/settings/audit', 'พนักงานและสิทธิ์'], ['/settings/commission', 'คอมมิชชัน'], ['/settings/shop', 'ตั้งค่าร้าน'], ['/settings', 'การเชื่อมต่อ']],
   created: [['/rewards', 'สิทธิพิเศษ'], ['/rewards/packages', 'แพ็กเกจ'], ['bo:Inventory', 'สินค้า']],
 };
-const A_OF = { members: 'members', 'members/import': 'members', 'members/pdpa': 'members', points: 'account', 'settings/audit': 'account', 'settings/commission': 'account',
+const A_OF = { members: 'members', 'members/v': 'members', 'rewards/edit': 'created', 'members/import': 'members', 'members/pdpa': 'members', points: 'account', 'settings/audit': 'account', 'settings/commission': 'account',
   'settings/shop': 'account', settings: 'account', rewards: 'created', 'rewards/packages': 'created', 'settings/memberapp': 'app', reports: 'reports', 'points/welcome': 'activity',
   notify: 'notify', 'rewards/promos': 'promos', 'reports/ai': 'ai' };
 const BOOKING_URL = 'https://reserve.anakyngems.com/admin';   // หลังบ้านของเว็บจองเดิม (เมนู "การจอง" เปิดหน้านี้ในแท็บใหม่)
@@ -111,7 +114,7 @@ function routeMeta(seg) {
   const ap = ADMIN_PAGES[key] || ADMIN_PAGES[seg[0]];
   if (ap) {
     const k = ADMIN_PAGES[key] ? key : seg[0]; const am = A_OF[k];
-    return { area: 'admin', menu: SKIN === 'a' ? am : ap[0], title: ap[1], sub: ap[2], adminOnly: !!ap[3], screen: ap[4], tabs: SKIN === 'a' ? A_TABS[am] : TABS[ap[0]], tab: `/${k}` };
+    return { area: 'admin', menu: SKIN === 'a' ? am : ap[0], title: ap[1], sub: ap[2], adminOnly: !!ap[3], screen: ap[4], tabs: SKIN === 'a' ? A_TABS[am] : TABS[ap[0]], tab: ap[5] || `/${k}`, back: ap[5] };
   }
   if (seg[0] === 'overview') return { area: 'admin', menu: 'overview', title: 'ภาพรวม CRM', sub: 'ตัวเลขสรุปสมาชิกและแต้มตามช่วงวัน' };
   if (seg[0] === 'register') return front({ nav: 'search', title: 'สมัครสมาชิก', sub: 'กรอกข้อมูลลูกค้าใหม่และขอความยินยอม', back: '/', tabs: TABS.front, tab: '/register' });
@@ -294,7 +297,7 @@ function App() {
   else screen = <SearchScreen />;
 
   const meta = routeMeta(seg);
-  if (meta.screen) screen = meta.adminOnly && getRole() !== 'admin' ? <Alert kind="info">เมนูนี้สำหรับบัญชีแอดมิน</Alert> : meta.screen();
+  if (meta.screen) screen = meta.adminOnly && getRole() !== 'admin' ? <Alert kind="info">เมนูนี้สำหรับบัญชีแอดมิน</Alert> : meta.screen(seg);
   if (meta.memberId) setCurrentMember(meta.memberId);
   return SKIN === 'd'
     ? <ShellD meta={meta} onLogout={logout}>{screen}</ShellD>

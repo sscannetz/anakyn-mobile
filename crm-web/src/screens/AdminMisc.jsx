@@ -1,7 +1,7 @@
 // ติดตามลูกค้า / รายงาน CRM / ประวัติการใช้งาน / หน้าเมนูที่ยังไม่เปิดใช้
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
-import { Btn, Card, Cols, Col, Alert, Empty, Spinner, Badge, Table, useLoad, go, fmt, fmtDateTime, fmtPhone, downloadCsv } from '../ui';
+import { Btn, Card, Cols, Col, Field, Alert, Empty, Spinner, Badge, Table, useLoad, go, fmt, fmtDateTime, fmtPhone, downloadCsv } from '../ui';
 
 // ── ตารางรายงาน 1 ชุด (ใช้ซ้ำในหน้า PDPA และ แต้มและระดับ) ──
 const RANGES = [[7, '7 วัน'], [30, '30 วัน'], [90, '90 วัน'], [365, '365 วัน']];
@@ -18,28 +18,82 @@ export function ReportView({ k, title }) {
   );
 }
 
+// ── สร้างกราฟเอง: เลือกข้อมูล CRM + การแบ่งช่วง + ช่วงเวลา แล้วได้กราฟแท่ง (ตามไฟล์ออกแบบ ui/A-back-reports และ ui/D-reports) ──
+const C_METRICS = [['points_given', 'แต้มที่แจก'], ['points_used', 'แต้มที่ถูกใช้'], ['new_members', 'สมาชิกใหม่'], ['earn_amount', 'ยอดซื้อที่ให้แต้ม']];
+// แบ่งตาม → [ชื่อ, ช่วงเวลาที่เลือกได้] (จำกัดไว้ไม่ให้กราฟมีแท่งมากเกินไป)
+const C_GROUPS = { day: ['วัน', [7, 30, 60]], week: ['สัปดาห์', [30, 90, 365]], month: ['เดือน', [90, 180, 365]] };
+const C_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const cLabel = (start, group) => { const [y, m, d] = start.split('-').map(Number); return group === 'month' ? `${C_MONTHS[m - 1]} ${String(y + 543).slice(2)}` : `${group === 'week' ? 'เริ่ม ' : ''}${d} ${C_MONTHS[m - 1]}`; };
+function ChartBuilder() {
+  const [f, setF] = useState({ metric: 'points_given', group: 'week', days: 30 });   // ค่าที่เลือกอยู่ในฟอร์ม
+  const [q, setQ] = useState(f);                                                     // ค่าที่ใช้วาดกราฟ (เปลี่ยนเมื่อกด "สร้างกราฟ")
+  const c = useLoad(() => api.chart(q), [q.metric, q.group, q.days]);
+  const scroller = useRef(null);
+  const d = c.data; const rows = d ? d.rows : []; const max = Math.max(1, ...rows.map((r) => r.value));
+  useEffect(() => { if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth; }, [d]);   // แท่งเยอะ → เลื่อนไปที่ช่วงล่าสุด
+  const setGroup = (group) => setF((s) => ({ ...s, group, days: C_GROUPS[group][1].includes(s.days) ? s.days : C_GROUPS[group][1][0] }));
+  return (
+    <>
+      <Card title={d ? <>{d.title}ราย{C_GROUPS[d.group][0]} <small className="card-unit">({d.unit})</small></> : 'กราฟ'} className="chart-card">
+        {c.loading && !d ? <Spinner /> : c.error ? <Alert>{c.error}</Alert> : (
+          <>
+            <div className="bars-scroll" ref={scroller}>
+              <div className="bars" style={rows.length > 4 ? { minWidth: rows.length * 58 } : undefined} role="img"
+                aria-label={`${d.title}ราย${C_GROUPS[d.group][0]} ${fmt(d.days)} วันที่ผ่านมา: ${rows.map((r) => `${cLabel(r.start, d.group)} ${fmt(r.value)}`).join(', ')}`}>
+                {rows.map((r, i) => (
+                  <div key={r.start} className="bar-col">
+                    <span className="bar-val">{fmt(r.value)}</span>
+                    <div className={`bar${i === rows.length - 1 ? ' now' : ''}`} style={{ height: `${Math.max(2, Math.round((r.value / max) * 100))}%` }} />
+                    <span className="bar-label">{cLabel(r.start, d.group)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <p className="hint">{fmt(d.days)} วันที่ผ่านมา · รวม {fmt(rows.reduce((a, r) => a + r.value, 0))} {d.unit}{rows.every((r) => !r.value) ? ' · ยังไม่มีข้อมูลในช่วงนี้' : ''}</p>
+          </>
+        )}
+      </Card>
+      <Card title="สร้างกราฟเอง">
+        <div className="form-grid">
+          <Field label="ข้อมูล"><select className="input" value={f.metric} onChange={(e) => setF({ ...f, metric: e.target.value })}>{C_METRICS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+          <Field label="แบ่งตาม"><select className="input" value={f.group} onChange={(e) => setGroup(e.target.value)}>{Object.entries(C_GROUPS).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</select></Field>
+          <Field label="รูปแบบ"><select className="input" value="bar" onChange={() => {}}><option value="bar">กราฟแท่ง</option></select></Field>
+          <Field label="ช่วงเวลา"><select className="input" value={f.days} onChange={(e) => setF({ ...f, days: Number(e.target.value) })}>{C_GROUPS[f.group][1].map((n) => <option key={n} value={n}>{fmt(n)} วันที่ผ่านมา</option>)}</select></Field>
+        </div>
+        <div className="btn-row"><Btn onClick={() => setQ(f)} disabled={c.loading}>สร้างกราฟ</Btn></div>
+        <p className="hint">นับจากข้อมูล CRM ตามเวลาไทย · แบ่งตามสัปดาห์เริ่มนับวันจันทร์ และนับเต็มสัปดาห์ / เต็มเดือน · การบันทึกกราฟลงหน้าภาพรวมยังไม่เปิดใช้</p>
+      </Card>
+    </>
+  );
+}
+
 export function ReportsScreen() {
   const list = useLoad(() => api.reports(), []);
   const [open, setOpen] = useState('');
+  const view = useRef(null);
+  useEffect(() => { if (open && view.current && view.current.scrollIntoView) view.current.scrollIntoView({ block: 'nearest' }); }, [open]);   // รายงานเปิดอยู่ใต้ 2 คอลัมน์
   return (
-    <Cols>
-      <Col>
-        <Card title="รายงานสำเร็จรูป">
-          {list.loading ? <Spinner /> : list.error ? <Alert>{list.error}</Alert> : (
-            <ul className="rows">
-              {list.data.map((r) => (
-                <li key={r.key} className="row">
-                  <div className="row-main"><b>{r.title}</b><span>{r.desc}</span></div>
-                  <Btn kind={open === r.key ? 'primary' : 'ghost'} small onClick={() => setOpen(r.key)}>เปิด</Btn>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="hint">ยอดขาย กำไร และสินค้าขายดี ดูได้ที่เมนู “สรุปรายงาน” ของเว็บหลังบ้าน · รายงานผลการส่งแจ้งเตือนจะมีเมื่อเปิดใช้การแจ้งเตือน</p>
-        </Card>
-      </Col>
-      <Col grow={1.6}>{open ? <ReportView key={open} k={open} /> : <Card><Empty>เลือกรายงานทางซ้าย แล้วกด “เปิด”</Empty></Card>}</Col>
-    </Cols>
+    <>
+      <Cols>
+        <Col grow={1.1}>
+          <Card title="รายงานสำเร็จรูป">
+            {list.loading ? <Spinner /> : list.error ? <Alert>{list.error}</Alert> : (
+              <ul className="rows">
+                {list.data.map((r) => (
+                  <li key={r.key} className="row">
+                    <div className="row-main"><b>{r.title}</b><span>{r.desc}</span></div>
+                    <Btn kind={open === r.key ? 'primary' : 'ghost'} small onClick={() => setOpen(r.key)}>เปิด</Btn>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="hint">กด “เปิด” แล้วตารางจะขึ้นด้านล่าง (ส่งออกเป็นไฟล์ได้จากตาราง) · ยอดขาย กำไร และสินค้าขายดี ดูได้ที่เมนู “สรุปรายงาน” ของเว็บหลังบ้าน · รายงานผลการส่งแจ้งเตือนจะมีเมื่อเปิดใช้การแจ้งเตือน</p>
+          </Card>
+        </Col>
+        <Col><ChartBuilder /></Col>
+      </Cols>
+      {open && <div ref={view}><ReportView key={open} k={open} /></div>}
+    </>
   );
 }
 

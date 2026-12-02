@@ -28,7 +28,7 @@ export function MembersList() {
           <>
             <Table empty="ไม่พบสมาชิก" rows={d.members} columns={[
               ['member_code', 'รหัส'],
-              ['full_name', 'ชื่อ', (m) => <button type="button" className="link" onClick={() => go(`/m/${m.id}`)}>{m.full_name}</button>],
+              ['full_name', 'ชื่อ', (m) => <button type="button" className="link" onClick={() => go(`/members/v/${m.id}`)}>{m.full_name}</button>],
               ['phone', 'เบอร์โทร', (m) => fmtPhone(m.phone)],
               ['tier_name', 'ระดับ'],
               ['crm_last_visit_at', 'มาครั้งล่าสุด', (m) => fmtDate(m.crm_last_visit_at)],
@@ -201,8 +201,9 @@ export function PdpaAdmin() {
   );
 }
 
-// ── กล่องจัดการสมาชิกในหน้าลูกค้า (เฉพาะแอดมิน): ปรับแต้มด้วยมือ + ระงับ/เปิดใช้ ──
-export function MemberAdminBox({ id, m, reload }) {
+// ── กล่องจัดการสมาชิก (เฉพาะแอดมิน): ปรับแต้มด้วยมือ + ระงับ/เปิดใช้ ──
+//   mode: 'both' = กล่องในหน้าลูกค้า · 'adjust' = การ์ด "ปรับแต้มด้วยมือ" · 'status' = เฉพาะปุ่มระงับ/เปิดใช้ (สองแบบหลังใช้ในหน้าข้อมูลสมาชิกแบบละเอียด)
+export function MemberAdminBox({ id, m, reload, mode = 'both' }) {
   const [dir, setDir] = useState('1');
   const [points, setPoints] = useState('');
   const [reason, setReason] = useState('');
@@ -222,24 +223,26 @@ export function MemberAdminBox({ id, m, reload }) {
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   };
+  const statusBtn = <Btn kind={suspended ? 'ghost' : 'danger'} className={mode === 'both' ? 'btn-grow' : ''} onClick={() => { setOk(''); setError(''); setAsk('status'); }}>{suspended ? 'เปิดใช้สมาชิก' : 'ระงับสมาชิก'}</Btn>;
+  const confirm = ask && (
+    <Confirm title={ask === 'adjust' ? 'ยืนยันปรับแต้ม' : suspended ? 'ยืนยันเปิดใช้สมาชิก' : 'ยืนยันระงับสมาชิก'} busy={busy} error={error} onOk={run} onCancel={() => setAsk(null)}>
+      <p><b>{m.full_name}</b> · {m.member_code}</p>
+      <p className="muted">{ask === 'adjust' ? `${dir === '1' ? 'เพิ่ม' : 'หัก'} ${fmt(p)} แต้ม — เหตุผล: ${reason.trim()}` : suspended ? 'เอาป้าย “ระงับการใช้งาน” ออก และกลับมาอยู่ในรายการติดตามลูกค้า' : 'หน้าลูกค้าจะขึ้นป้าย “ระงับการใช้งาน” และไม่อยู่ในรายการติดตามลูกค้า · ตอนนี้ระบบยังไม่ได้บล็อกการให้แต้มหรือใช้สิทธิ์ของสมาชิกที่ถูกระงับ พนักงานต้องดูป้ายเอง'}</p>
+    </Confirm>
+  );
+  if (mode === 'status') return <>{statusBtn}{confirm}</>;
   return (
-    <Card title="จัดการสมาชิก (แอดมิน)" className="admin-box">
+    <Card title={mode === 'adjust' ? 'ปรับแต้มด้วยมือ' : 'จัดการสมาชิก (แอดมิน)'} className="admin-box">
       <div className="form-grid">
-        <Field label="ปรับแต้มด้วยมือ"><select className="input" value={dir} onChange={(e) => setDir(e.target.value)} aria-label="ประเภทการปรับแต้ม"><option value="1">เพิ่มแต้ม</option><option value="-1">หักแต้ม</option></select></Field>
+        <Field label={mode === 'adjust' ? 'ประเภท' : 'ปรับแต้มด้วยมือ'}><select className="input" value={dir} onChange={(e) => setDir(e.target.value)} aria-label="ประเภทการปรับแต้ม"><option value="1">เพิ่มแต้ม</option><option value="-1">หักแต้ม</option></select></Field>
         <Field label="จำนวนแต้ม"><input className="input" inputMode="numeric" value={points} placeholder="0" aria-label="จำนวนแต้มที่ปรับ" onChange={(e) => setPoints(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))} /></Field>
         <div className="span-2"><Field label="เหตุผล *" hint="ทุกการปรับแต้มถูกบันทึกชื่อผู้ทำและเวลา"><input className="input" value={reason} maxLength={250} aria-label="เหตุผลการปรับแต้ม" onChange={(e) => setReason(e.target.value)} placeholder="ต้องระบุทุกครั้ง" /></Field></div>
       </div>
       {!ask && <Alert>{error}</Alert>}<Alert kind="ok">{ok}</Alert>
       <div className="btn-row">
-        <Btn className="btn-grow" onClick={check}>บันทึกการปรับแต้ม</Btn>
-        <Btn kind={suspended ? 'ghost' : 'danger'} className="btn-grow" onClick={() => { setOk(''); setError(''); setAsk('status'); }}>{suspended ? 'เปิดใช้สมาชิก' : 'ระงับสมาชิก'}</Btn>
+        {mode === 'adjust' ? <Btn onClick={check}>บันทึก</Btn> : <><Btn className="btn-grow" onClick={check}>บันทึกการปรับแต้ม</Btn>{statusBtn}</>}
       </div>
-      {ask && (
-        <Confirm title={ask === 'adjust' ? 'ยืนยันปรับแต้ม' : suspended ? 'ยืนยันเปิดใช้สมาชิก' : 'ยืนยันระงับสมาชิก'} busy={busy} error={error} onOk={run} onCancel={() => setAsk(null)}>
-          <p><b>{m.full_name}</b> · {m.member_code}</p>
-          <p className="muted">{ask === 'adjust' ? `${dir === '1' ? 'เพิ่ม' : 'หัก'} ${fmt(p)} แต้ม — เหตุผล: ${reason.trim()}` : suspended ? 'เอาป้าย “ระงับการใช้งาน” ออก และกลับมาอยู่ในรายการติดตามลูกค้า' : 'หน้าลูกค้าจะขึ้นป้าย “ระงับการใช้งาน” และไม่อยู่ในรายการติดตามลูกค้า · ตอนนี้ระบบยังไม่ได้บล็อกการให้แต้มหรือใช้สิทธิ์ของสมาชิกที่ถูกระงับ พนักงานต้องดูป้ายเอง'}</p>
-        </Confirm>
-      )}
+      {confirm}
     </Card>
   );
 }
