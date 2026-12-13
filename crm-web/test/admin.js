@@ -39,6 +39,9 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   ok('สร้างสิทธิพิเศษ → หน้าแยก 2 การ์ด ไม่มีหน้าต่างเด้ง ไม่มีช่องรูปภาพ', page.url().endsWith('#/rewards/edit/new') && await page.locator('.modal').count() === 0 && await page.locator('.card:has-text("ข้อมูลสิทธิพิเศษ")').count() === 1
     && (await page.locator('body').innerText()).includes('สร้าง / แก้ไขสิทธิพิเศษ') && await page.locator('.page input[type=file]').count() === 0 && !(await txt()).includes('ดูตัวอย่าง'));
   ok('หน้าแก้ไข: เมนูและแท็บยังไฮไลท์ที่สิทธิพิเศษ', (await page.locator('.page-tabs .tab.on').innerText()) === 'สิทธิพิเศษ' && (await page.locator(SKIN === 'd' ? '.dside-item.on' : '.topnav-item.on').innerText()).trim().endsWith(SKIN === 'd' ? 'สิทธิพิเศษ' : 'รายการที่สร้าง'));
+  const webBox = '.page .check:has-text("ให้ลูกค้าแลกเองในเว็บสมาชิกได้") input';
+  const webFlag = () => page.evaluate(async () => (await (await fetch('/api/crm/rewards?all=1', { headers: { authorization: 'Bearer ' + localStorage.getItem('anakyn_token') } })).json()).find((w) => w.name_th === 'ส่วนลดทดสอบ 500').member_can_issue);
+  ok('ฟอร์มสิทธิพิเศษมีช่อง ให้ลูกค้าแลกเองในเว็บสมาชิก — สร้างใหม่ไม่ติ๊กให้ก่อน', await page.locator(webBox).count() === 1 && !(await page.isChecked(webBox)));
   await page.click(saveBtn); await page.waitForSelector('.page .alert-err');
   ok('สร้างสิทธิพิเศษไม่กรอกชื่อ → เตือน', (await page.locator('.page .alert-err').innerText()).includes('กรุณากรอกชื่อสิทธิพิเศษ'));
   await pf('ชื่อ (ไทย) *').fill('ส่วนลดทดสอบ 500'); await pf('หมวดหมู่').fill('ส่วนลด'); await pf('ราคาแลก (แต้ม)').fill('5'); await pf('ส่วนลด').selectOption('baht'); await pf('มูลค่าส่วนลด').fill('500');
@@ -47,9 +50,11 @@ const ok = (name, cond, extra) => { cond ? pass++ : fail++; console.log((cond ? 
   ok('สร้างสิทธิพิเศษสำเร็จ กลับหน้ารายการ ขึ้นในตาราง', page.url().endsWith('#/rewards') && (await txt()).includes('ส่วนลดทดสอบ 500') && (await txt()).includes('5 แต้ม'));
   await page.click('.table .link:has-text("ส่วนลดทดสอบ 500")'); await page.waitForSelector('.card:has-text("การแลกและวันหมดอายุ")');
   ok('เปิดแก้ไข → ฟอร์มเติมค่าเดิม', /#\/rewards\/edit\/\d+$/.test(page.url()) && await pf('ราคาแลก (แต้ม)').inputValue() === '5' && await pf('ส่วนลด').inputValue() === 'baht' && await pf('หมวดหมู่').inputValue() === 'ส่วนลด');
-  await pf('ราคาแลก (แต้ม)').fill('7'); await page.uncheck('.page .check:has-text("เปิดใช้งาน") input');
+  ok('สิทธิพิเศษที่สร้างใหม่ ลูกค้ายังแลกเองในเว็บสมาชิกไม่ได้ (บันทึกเป็นปิด)', (await webFlag()) === false && !(await page.isChecked(webBox)));
+  await pf('ราคาแลก (แต้ม)').fill('7'); await page.uncheck('.page .check:has-text("เปิดใช้งาน") input'); await page.check(webBox);
   await page.click(saveBtn); await page.waitForSelector('.table');
   await page.waitForFunction(() => [...document.querySelectorAll('.table tr')].some((r) => r.innerText.includes('ส่วนลดทดสอบ 500') && r.innerText.includes('ปิดอยู่')), null, { timeout: 5000 }).catch(() => {});
+  ok('ติ๊กให้ลูกค้าแลกเองในเว็บสมาชิก → บันทึกเป็นเปิด', (await webFlag()) === true);
   ok('แก้ราคา + ปิดใช้งาน', (await page.locator('.table tr:has-text("ส่วนลดทดสอบ 500")').innerText()).includes('7 แต้ม') && (await page.locator('.table tr:has-text("ส่วนลดทดสอบ 500")').innerText()).includes('ปิดอยู่'));
   await page.click('.table .link:has-text("ส่วนลดทดสอบ 500")'); await page.waitForSelector('.card:has-text("การแลกและวันหมดอายุ")'); await page.check('.page .check:has-text("เปิดใช้งาน") input'); await page.click(saveBtn); await page.waitForSelector('.table');
   await page.click('.table .link:has-text("ส่วนลดทดสอบ 500")'); await page.waitForSelector('.card:has-text("การแลกและวันหมดอายุ")'); await pf('ราคาแลก (แต้ม)').fill('99');

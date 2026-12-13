@@ -189,6 +189,7 @@ const REWARD_RULES = [
   { k: 'per_member_limit', label: 'จำกัดต่อคน (ครั้ง)', type: 'number', hint: 'เว้นว่าง = ไม่จำกัด' }, { k: 'min_tier_level', label: 'ระดับที่แลกได้', type: 'select', opts: [['1', 'ทุกระดับ'], ['2', 'SIGNATURE ขึ้นไป'], ['3', 'PRESTIGE ขึ้นไป'], ['4', 'LEGACY เท่านั้น']] },
   { k: 'valid_days', label: 'ใช้ได้กี่วันหลังแลก', type: 'number', hint: 'เว้นว่าง = ไม่หมดอายุ' }, { k: 'ends_at', label: 'เลิกให้แลกวันที่', type: 'date' },
   { k: 'staff_can_issue', label: 'ให้พนักงานแลก/ออกสิทธิ์ที่หน้าร้านได้', type: 'check', span: true },
+  { k: 'member_can_issue', label: 'ให้ลูกค้าแลกเองในเว็บสมาชิกได้', type: 'check', span: true },   // สร้างใหม่ = ไม่ติ๊ก (ค่าตั้งต้นในฐานข้อมูลคือเปิด จึงส่งค่าไปทุกครั้ง)
   { k: 'is_active', label: 'เปิดใช้งาน', type: 'check', span: true },
 ];
 const REWARD_FIELDS = [...REWARD_INFO, ...REWARD_RULES];
