@@ -886,7 +886,7 @@ function buildTags(items = []) {
 // เพราะหน้าตาเป็นคนละแบบ (หนาแน่นแบบใบสั่งผลิตโรงงาน ไม่ใช่เอกสารการเงิน)
 // ═══════════════════════════════════════════════════════════════
 const WO_METAL_COLOR = {
-  white: 'White gold', yellow: 'Yellow gold', light: 'Light gold',
+  white: 'White gold', yellow: 'Yellow gold', light: 'Light gold', vanilla: 'Vanilla gold',
   rose: 'Rose gold', silver: 'Silver',
 };
 const WO_METAL_TYPE = { '9K': '9K', '14K': '14K', '18K': '18K', silver: 'Silver 925', platinum: 'Platinum' };

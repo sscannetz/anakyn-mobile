@@ -35,6 +35,7 @@ const COLORS = [
   { key: 'white',  label: 'White gold' },
   { key: 'yellow', label: 'Yellow gold' },
   { key: 'light',  label: 'Light gold' },
+  { key: 'vanilla', label: 'Vanilla gold' },
   { key: 'rose',   label: 'Rose gold' },
   { key: 'silver', label: 'Silver' },
 ];
