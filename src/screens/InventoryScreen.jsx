@@ -27,6 +27,7 @@ const T = {
     title: 'สต๊อกสินค้า',
     searchPh: 'ค้นหาชื่อสินค้า / รหัส SKU',
     allCats: 'ทั้งหมด',
+    hasPhoto: 'มีรูป', hasVideo: 'มีวิดีโอ', noMedia: 'ไม่มีรูป/วิดีโอ',
     printList: 'ปริ้นรายการ / PDF',
     selectAll: 'เลือกทั้งหมด', clearAll: 'ล้างทั้งหมด', matchQty: 'ตามจำนวนคงเหลือ',
     showAll: 'Show all in catalog', hideAll: 'Hide all in catalog',
@@ -48,6 +49,7 @@ const T = {
     title: 'Stock',
     searchPh: 'Search name / SKU',
     allCats: 'All',
+    hasPhoto: 'Has photo', hasVideo: 'Has video', noMedia: 'No photo/video',
     printList: 'Print list / PDF',
     selectAll: 'Select all', clearAll: 'Clear all', matchQty: 'Match stock qty',
     showAll: 'Show all in catalog', hideAll: 'Hide all in catalog',
@@ -89,6 +91,8 @@ export default function InventoryScreen({ navigation }) {
   const [loadErr, setLoadErr] = useState('');
   const [query, setQuery]     = useState('');
   const [cat, setCat]         = useState('');   // '' = ทุกหมวด
+  // กรองตามรูป/วิดีโอ: '' = ไม่กรอง · 'photo' = มีรูป · 'video' = มีวิดีโอ · 'none' = ไม่มีทั้งรูปและวิดีโอ
+  const [media, setMedia]     = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
 
   // ── คิวป้ายรอพิมพ์ ──
@@ -164,15 +168,24 @@ export default function InventoryScreen({ navigation }) {
     if (cat === 'other') return !MAIN_CODES.includes(p.category);
     return p.category === cat;
   };
+  const inMedia = (p) => {
+    if (!media) return true;
+    const photo = !!p.photo_url;
+    const video = Array.isArray(p.videos) && p.videos.length > 0;
+    if (media === 'photo') return photo;
+    if (media === 'video') return video;
+    return !photo && !video;
+  };
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return list.filter(p => {
       if (!inCat(p)) return false;
+      if (!inMedia(p)) return false;
       if (!q) return true;
       const c = FORM_T[lang].categories[CAT_CODES.indexOf(p.category)] || '';
       return [p.name, p.sku, c].some(v => String(v || '').toLowerCase().includes(q));
     });
-  }, [list, query, cat, lang]);
+  }, [list, query, cat, media, lang]);
 
   const catLabel = (code) => FORM_T[lang].categories[CAT_CODES.indexOf(code)] || '—';
 
@@ -291,6 +304,19 @@ export default function InventoryScreen({ navigation }) {
             </TouchableOpacity>
           );
         })}
+        {/* กรองตามรูป/วิดีโอ — กดซ้ำที่ปุ่มเดิม = เลิกกรอง */}
+        <View style={s.catSep} />
+        {[['photo', 'image-outline', t.hasPhoto], ['video', 'video-outline', t.hasVideo], ['none', 'image-off-outline', t.noMedia]].map(([code, icon, label]) => {
+          const on = media === code;
+          return (
+            <TouchableOpacity key={code} dataSet={{ hov: 'btn' }} onPress={() => setMedia(on ? '' : code)}
+              accessibilityRole="button" accessibilityState={{ selected: on }}
+              style={[s.catBtn, s.mediaBtn, on && s.catBtnOn]}>
+              <MaterialCommunityIcons name={icon} size={sc(13)} color={on ? th.brandOn : th.muted2} />
+              <Text style={[s.catBtnText, on && s.catBtnTextOn]}>{label}</Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
   );
 
@@ -374,7 +400,7 @@ export default function InventoryScreen({ navigation }) {
 
         {!wide && (
           <Text style={s.countText}>
-            {query.trim() ? t.found(filtered.length, list.length) : t.total(list.length)}
+            {(query.trim() || media) ? t.found(filtered.length, list.length) : t.total(list.length)}
           </Text>
         )}
 
@@ -389,7 +415,7 @@ export default function InventoryScreen({ navigation }) {
         {wide && !loading && (
           <Panel
             title={t.title}
-            right={query.trim() ? t.found(filtered.length, list.length) : t.total(list.length)}>
+            right={(query.trim() || media) ? t.found(filtered.length, list.length) : t.total(list.length)}>
             <TableHead cols={INV_COLS} />
             {filtered.length === 0 && <Empty text={list.length === 0 ? t.empty : t.noMatch} />}
             {filtered.map((p, idx) => {
@@ -627,6 +653,8 @@ const baseStyles = (th) => ({
   catBtnOn: { borderColor: th.brandBg, backgroundColor: th.brandBg },
   catBtnText: { fontSize: 11.5, color: th.muted2 },
   catBtnTextOn: { color: th.brandOn },
+  catSep: { width: 1, alignSelf: 'stretch', backgroundColor: th.line2, marginHorizontal: 3 },
+  mediaBtn: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   tagHint: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, backgroundColor: th.soft, borderWidth: 1, borderColor: th.hair, borderRadius: 10, padding: 11, marginBottom: 10 },
   tagHintText: { flex: 1, fontSize: 10.5, color: th.brand2, lineHeight: 15 },
   toolRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 8 },

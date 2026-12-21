@@ -4,10 +4,10 @@
 //   mode="edit"   → โมดัลแก้ไขในหน้า "สต๊อกสินค้า" (InventoryScreen)
 // ฟิลด์เหมือนกันทุกช่อง รวมถึงคำนวณต้นทุนโลหะ/เพชรใหม่ทุกครั้งที่แก้
 // ══════════════════════════════════════════════════════
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, createElement } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, ScrollView,
-  ActivityIndicator, Image,
+  ActivityIndicator, Image, Platform, Linking,
 } from 'react-native';
 import ShellModal from './ShellModal';
 import SelectInput from './SelectInput';
@@ -52,6 +52,12 @@ export const T = {
     photoMainHint: 'กดดาวเพื่อเลือกรูปที่จะโชว์ในหน้าสต๊อก',
     photoAdd: 'เพิ่มรูป', photoLoading: 'กำลังโหลดรูป...',
     photoGalleryMulti: 'เลือกจากคลัง (เลือกได้หลายรูป)', photoWorking: 'กำลังย่อรูป...',
+    videoSection: 'วิดีโอสินค้า', videoNote: 'สูงสุด 2 คลิป · คลิปละไม่เกิน 100 MB · ไฟล์ .mp4 .mov .webm',
+    videoUploading: (n) => `กำลังอัปโหลด ${n}%`, videoOpen: 'กดเพื่อเปิดดู',
+    videoTooBig: 'ไฟล์ใหญ่เกิน 100 MB — ตัดคลิปให้สั้นลงแล้วลองใหม่',
+    videoBadType: 'รองรับเฉพาะไฟล์วิดีโอ .mp4 .mov .webm',
+    videoFail: 'อัปโหลดวิดีโอไม่สำเร็จ ลองใหม่อีกครั้ง',
+    videoWait: 'รออัปโหลดวิดีโอให้เสร็จก่อน แล้วค่อยกดบันทึก',
     infoSection: 'ข้อมูลทั่วไป',
     itemName: 'ชื่อสินค้า', itemNamePh: 'เช่น แหวนเพชร Solitaire',
     category: 'หมวดหมู่', stockQty: 'จำนวนในสต๊อก', laborCost: 'ค่าแรงช่าง (บาท)',
@@ -98,6 +104,12 @@ export const T = {
     photoMainHint: 'Tap the star to pick the photo shown in stock list',
     photoAdd: 'Add photo', photoLoading: 'Loading photos...',
     photoGalleryMulti: 'Choose from gallery (multiple)', photoWorking: 'Resizing...',
+    videoSection: 'Product Video', videoNote: 'Up to 2 clips · max 100 MB each · .mp4 .mov .webm',
+    videoUploading: (n) => `Uploading ${n}%`, videoOpen: 'Tap to open',
+    videoTooBig: 'File is larger than 100 MB — trim the clip and try again',
+    videoBadType: 'Only .mp4 .mov .webm videos are supported',
+    videoFail: 'Video upload failed, please try again',
+    videoWait: 'Wait for the video upload to finish before saving',
     infoSection: 'General Info',
     itemName: 'Product Name', itemNamePh: 'e.g. Solitaire Diamond Ring',
     category: 'Category', stockQty: 'Stock Qty', laborCost: 'Labor Cost (THB)',
@@ -140,7 +152,7 @@ export const T = {
 
 import TagPreview from './TagPreview';
 import { printTags } from '../print';
-import { api } from '../api';
+import { api, uploadVideoFile } from '../api';
 
 const fmt = (n) => {
   const num = Number(n);
@@ -171,6 +183,23 @@ function parseDiamonds(raw) {
 }
 
 const str = (v) => (v == null ? '' : String(v));
+
+// ── วิดีโอสินค้า ──────────────────────────────────────────────
+// ไฟล์วิดีโอเก็บในที่เก็บไฟล์ (Supabase Storage) ฐานข้อมูลจดแค่ลิงก์ — ต่างจากรูปที่เก็บเป็น base64
+const VIDEO_MAX = 2;
+const VIDEO_MAX_BYTES = 100 * 1024 * 1024;
+const VIDEO_TYPES = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
+// ชนิดไฟล์ที่ส่งให้ backend — เชื่อ mimeType ก่อน ไม่มีค่อยดูนามสกุล (บางเครื่องไม่บอกชนิดมา)
+function videoMime(a) {
+  const m = String(a?.mimeType || a?.file?.type || '').toLowerCase();
+  if (Object.values(VIDEO_TYPES).includes(m)) return m;
+  const ext = String(a?.fileName || a?.uri || '').split('?')[0].split('.').pop().toLowerCase();
+  return VIDEO_TYPES[ext] || null;
+}
+// ลิงก์จาก database → state ของฟอร์ม (pct = null คืออัปเสร็จแล้ว)
+const toVideoState = (list) => (Array.isArray(list) ? list : [])
+  .filter(u => typeof u === 'string' && u).slice(0, VIDEO_MAX)
+  .map(u => ({ key: u, url: u, preview: u, name: '', pct: null }));
 
 function Field({ label, children }) {
   const { styles: s, t: th } = useScaledStyles(baseStyles);
@@ -256,6 +285,11 @@ export default function ProductForm({
   const PHOTO_MAX  = 4;
   // กันคำตอบเก่ามาทับ: สลับสินค้าเร็ว ๆ แล้วคำตอบของชิ้นก่อนมาทีหลัง จะเขียนทับรูปชิ้นใหม่
   const photoReq = useRef(0);
+  // วิดีโอสูงสุด 2 คลิป — เลือกไฟล์แล้วอัปโหลดทันที ได้ลิงก์มาเก็บไว้ รอกดบันทึกสินค้า
+  // แต่ละตัว: { key, url (ลิงก์หลังอัปเสร็จ), preview, name, pct (0-99 กำลังอัป · null เสร็จแล้ว) }
+  const [videos, setVideos]         = useState([]);
+  const [videosOrig, setVideosOrig] = useState([]);   // ลิงก์เดิมจาก database — ใช้เช็คว่าแตะวิดีโอหรือยัง
+  const [videoErr, setVideoErr]     = useState('');
 
   const [goldPrice, setGoldPrice]     = useState('67300');
   const [silverPrice, setSilverPrice] = useState('33.50');
@@ -299,6 +333,9 @@ export default function ProductForm({
     // รูปที่ 2-4 ต้องยิงถามทีละชิ้นตอนเปิดฟอร์ม ไม่งั้นกดบันทึกแล้วรูปที่เหลือจะหายหมด
     const first = product.photo_url ? [product.photo_url] : [];
     setPhotos(first); setPhotosOrig(first); setMainIdx(0);
+    // รายการสินค้าส่งลิงก์วิดีโอมาด้วยอยู่แล้ว (ก้อนเล็ก) ใช้ได้เลย
+    const vids = toVideoState(product.videos);
+    setVideos(vids); setVideosOrig(vids.map(v => v.url)); setVideoErr('');
     if (product.id) {
       const token = ++photoReq.current;
       setPhotoBusy('load');
@@ -309,6 +346,11 @@ export default function ProductForm({
           const next = list.length ? list : (full?.photo_url ? [full.photo_url] : []);
           setPhotos(next); setPhotosOrig(next); setMainIdx(0);
           if (full?.platinum_price_at_creation != null) setPlatinumPrice(str(full.platinum_price_at_creation));
+          // เผื่อรายการที่ส่งมาไม่มีลิงก์วิดีโอ (backend รุ่นเก่า) — เติมจากตัวเต็ม ถ้ายังไม่ได้แตะอะไร
+          if (!Array.isArray(product.videos)) {
+            const fv = toVideoState(full?.videos);
+            setVideos(cur => (cur.length ? cur : fv)); setVideosOrig(fv.map(v => v.url));
+          }
         })
         .catch(() => {})
         .finally(() => { if (token === photoReq.current) setPhotoBusy(''); });
@@ -364,6 +406,7 @@ export default function ProductForm({
     setMetalWeight(''); setSellingPrice(''); setDiamonds([newDiamond()]);
     setShowInCatalog(false);
     setPhotos([]); setPhotosOrig([]); setMainIdx(0); setSaveError(''); setSaveSuccess(false);
+    setVideos([]); setVideosOrig([]); setVideoErr('');
   };
 
   // เลือกจากคลัง = เลือกทีเดียวได้หลายรูป (เท่าที่เหลือช่อง) · กล้อง = ทีละรูปตามปกติ
@@ -406,6 +449,42 @@ export default function ProductForm({
     }
   };
 
+  // เลือกวิดีโอ 1 คลิป → ขอลิงก์อัปโหลดจาก backend → ส่งไฟล์ตรงไปที่เก็บไฟล์ พร้อมโชว์ %
+  const pickVideo = async () => {
+    if (videos.length >= VIDEO_MAX) return;
+    setVideoErr('');
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return;
+    let result;
+    try {
+      result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'] });
+    } catch (_) {
+      // เว็บ: เลือกไฟล์ที่ไม่ใช่รูป/วิดีโอ ตัวเลือกไฟล์จะโยน error ออกมา
+      setVideoErr(t.videoBadType); return;
+    }
+    if (result.canceled || !result.assets?.length) return;
+
+    const a = result.assets[0];
+    const type = videoMime(a);
+    if (!type) { setVideoErr(t.videoBadType); return; }
+    if (a.fileSize > VIDEO_MAX_BYTES) { setVideoErr(t.videoTooBig); return; }
+
+    const key = `${Date.now()}-${Math.random()}`;
+    const patch = (v) => setVideos(list => list.map(x => (x.key === key ? { ...x, ...v } : x)));
+    setVideos(list => [...list, { key, url: null, preview: a.uri, name: a.fileName || '', pct: 0 }].slice(0, VIDEO_MAX));
+    try {
+      // เว็บได้ File มาตรง ๆ · มือถือได้ที่อยู่ไฟล์ ต้องแปลงเป็น blob ก่อน
+      const blob = a.file || await (await fetch(a.uri)).blob();
+      if (blob.size > VIDEO_MAX_BYTES) throw new Error(t.videoTooBig);
+      const { upload_url, public_url } = await api.videoUploadUrl({ type, size: blob.size });
+      await uploadVideoFile(upload_url, blob, type, (pct) => patch({ pct }));
+      patch({ url: public_url, pct: null });
+    } catch (err) {
+      setVideos(list => list.filter(x => x.key !== key));
+      setVideoErr(err?.message || t.videoFail);
+    }
+  };
+
   const toBase64 = async (uri) => {
     const data = await fetch(uri);
     const blob = await data.blob();
@@ -421,12 +500,15 @@ export default function ProductForm({
     setShowInCatalog(false);
     setDiamonds([newDiamond()]); setQty('1');
     setPhotos([]); setPhotosOrig([]); setMainIdx(0);
+    setVideos([]); setVideosOrig([]); setVideoErr('');
   };
 
   const handleSave = async () => {
     if (!itemName.trim() || !sellingPrice) { setSaveError(t.needName); return; }
     if (isEdit && !sku.trim())             { setSaveError(t.needSku);  return; }
     if (isPlat && !(parseFloat(platinumPrice) > 0)) { setSaveError(t.needPlatPrice); return; }
+    // วิดีโอที่ยังอัปไม่เสร็จยังไม่มีลิงก์ — บันทึกตอนนี้คลิปนั้นจะหาย
+    if (videos.some(v => v.pct != null)) { setSaveError(t.videoWait); return; }
 
     setSaving(true); setSaveError(''); setSaveSuccess(false);
     try {
@@ -477,6 +559,10 @@ export default function ProductForm({
       // ส่ง photos อย่างเดียวพอ — backend ตั้ง photo_url = photos[0] ให้เอง
       // (ถ้าส่งทั้งคู่มาเองมีโอกาสหลุดกัน หน้าสต๊อกจะโชว์คนละรูปกับที่ติดดาวไว้)
       if (photoList !== undefined) payload.photos = photoList;
+      // วิดีโอ = ลิงก์ล้วน ๆ · หน้าแก้ไขส่งเฉพาะตอนที่เปลี่ยนจริง
+      const videoList = videos.map(v => v.url).filter(Boolean);
+      const videosChanged = videoList.length !== videosOrig.length || videoList.some((u, i) => u !== videosOrig[i]);
+      if (!isEdit || videosChanged) payload.videos = videoList;
 
       await onSubmit?.(payload);
       setSaveSuccess(true);
@@ -495,10 +581,12 @@ export default function ProductForm({
         has_certificate: payload.has_certificate,
       });
 
+      if (isEdit) setVideosOrig(videoList);
       if (isEdit && photoList !== undefined) {
         setPhotos(ordered); setPhotosOrig(ordered); setMainIdx(0);
       }
-      else {
+      else if (!isEdit) {
+        // (เฉพาะหน้าเพิ่มสต๊อก — หน้าแก้ไขต้องคงค่าที่เพิ่งบันทึกไว้ ไม่ล้างฟอร์ม)
         // Reset จะกลับมาที่ "ถัดจากเลขที่เพิ่งบันทึก" ของชุดนั้น
         setSkuBase(b => ({ ...b, [skuPrefix]: Math.max(b[skuPrefix], skuNum + 1) }));
         setSkuNum(n => n + 1); resetForm();
@@ -781,6 +869,60 @@ export default function ProductForm({
         </Text>
       </Sec>
 
+      {/* VIDEO — 2 ช่อง · เลือกแล้วอัปโหลดทันที · บันทึกสินค้าเพื่อผูกคลิปกับสินค้า */}
+      <Sec>
+        <SecHead icon="video-outline">{t.videoSection}</SecHead>
+        <View style={s.photoGrid}>
+          {Array.from({ length: VIDEO_MAX }).map((_, i) => {
+            const v = videos[i];
+            if (!v) {
+              const isNext = i === videos.length;
+              return (
+                <TouchableOpacity key={i} dataSet={{ hov: 'btn' }} disabled={!isNext} onPress={pickVideo}
+                  accessibilityLabel={t.videoSection}
+                  style={[s.photoCell, s.photoCellEmpty, !isNext && s.photoCellIdle]}>
+                  <MaterialCommunityIcons name={isNext ? 'plus' : 'video-outline'}
+                    size={sc(18)} color={isNext ? th.dim : th.faint} />
+                </TouchableOpacity>
+              );
+            }
+            const uploading = v.pct != null;
+            return (
+              <View key={v.key} style={s.photoCell}>
+                {uploading ? (
+                  <View style={s.videoBody}>
+                    <ActivityIndicator color={th.brand} size="small" />
+                    <Text style={s.videoText}>{t.videoUploading(v.pct)}</Text>
+                  </View>
+                ) : Platform.OS === 'web' ? (
+                  // เว็บ: เล่นในช่องได้เลย (#t=0.1 ให้เห็นภาพเฟรมแรกแทนจอดำ)
+                  createElement('video', {
+                    src: `${v.preview || v.url}#t=0.1`, controls: true, playsInline: true, preload: 'metadata',
+                    style: { width: '100%', height: '100%', objectFit: 'contain', backgroundColor: '#000', display: 'block' },
+                  })
+                ) : (
+                  // มือถือ: ยังไม่มีตัวเล่นวิดีโอในแอป — กดแล้วเปิดคลิปด้วยตัวเล่นของเครื่อง
+                  <TouchableOpacity dataSet={{ hov: 'btn' }} style={s.videoBody} onPress={() => Linking.openURL(v.url)}>
+                    <MaterialCommunityIcons name="play-circle-outline" size={sc(30)} color={th.brand} />
+                    <Text style={s.videoText} numberOfLines={2}>{v.name || t.videoOpen}</Text>
+                  </TouchableOpacity>
+                )}
+                {!uploading && (
+                  <View style={s.photoCellBtns}>
+                    <TouchableOpacity dataSet={{ hov: 'btn' }} style={s.photoBtn} accessibilityLabel="remove video"
+                      onPress={() => setVideos(list => list.filter(x => x.key !== v.key))}>
+                      <MaterialCommunityIcons name="trash-can" size={sc(13)} color={th.brandOn} />
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
+        {!!videoErr && <Text style={s.videoErr}>{videoErr}</Text>}
+        <Text style={s.photoGridNote}>{t.videoNote}</Text>
+      </Sec>
+
       {/* ตัวอย่างป้ายสินค้า — เปลี่ยนตามที่พิมพ์ทันที */}
       <Sec>
         <View style={s.tagHead}>
@@ -910,6 +1052,10 @@ const baseStyles = (th) => ({
                    borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   photoMainTagText: { fontSize: 9.5, fontWeight: '700', color: th.brandOn },
   photoGridNote: { fontSize: 10.5, color: th.muted, marginTop: 8, lineHeight: 15 },
+  // ช่องวิดีโอ (ใช้กรอบเดียวกับช่องรูป)
+  videoBody: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8, gap: 6 },
+  videoText: { fontSize: 10.5, color: th.muted2, textAlign: 'center' },
+  videoErr:  { fontSize: 11, color: th.danger, marginTop: 8, lineHeight: 16 },
   catChip: { borderWidth: 0.5, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5 },
   catChipText: { fontSize: 11 },
   metalTabs: { flexDirection: 'row', borderRadius: 10, overflow: 'hidden', borderWidth: 0.5, borderColor: th.line, marginBottom: 12 },

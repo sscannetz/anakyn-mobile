@@ -48,6 +48,33 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
   return data;
 }
 
+// ส่งไฟล์วิดีโอไปตามลิงก์อัปโหลด พร้อมรายงานความคืบหน้า 0–100
+// ใช้ XMLHttpRequest เพราะ fetch บอกความคืบหน้าตอนส่งไม่ได้
+export function uploadVideoFile(uploadUrl, blob, type, onProgress) {
+  return new Promise((resolve, reject) => {
+    const fail = (msg) => reject(new Error(msg || 'อัปโหลดวิดีโอไม่สำเร็จ ลองใหม่อีกครั้ง'));
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl);
+    xhr.setRequestHeader('Content-Type', type);
+    xhr.setRequestHeader('x-upsert', 'false');
+    xhr.setRequestHeader('cache-control', 'max-age=2592000');   // ลูกค้าดูซ้ำไม่ต้องโหลดใหม่ (30 วัน)
+    if (xhr.upload && onProgress) {
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && e.total > 0) onProgress(Math.min(99, Math.floor((e.loaded / e.total) * 100)));
+      };
+    }
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) return resolve();
+      if (xhr.status === 413) return fail('ไฟล์ใหญ่เกิน 100 MB — ตัดคลิปให้สั้นลงแล้วลองใหม่');
+      if (xhr.status === 415) return fail('รองรับเฉพาะไฟล์วิดีโอ .mp4 .mov .webm');
+      fail();
+    };
+    xhr.onerror = () => fail('อัปโหลดวิดีโอไม่สำเร็จ — เช็คอินเทอร์เน็ตแล้วลองใหม่');
+    xhr.ontimeout = xhr.onerror;
+    xhr.send(blob);
+  });
+}
+
 export const api = {
   // ── Auth ──
   login: (email, password) =>
@@ -65,6 +92,9 @@ export const api = {
   setProductsPublished: (ids, is_published) =>
     request('/products/publish', { method: 'PATCH', body: { ids, is_published } }),
   deleteProduct: (id) => request(`/products/${id}`, { method: 'DELETE' }),
+  // วิดีโอสินค้า — ขอลิงก์อัปโหลดใช้ครั้งเดียว ตอบ { upload_url, public_url, max_bytes }
+  // แล้วส่งไฟล์ด้วย uploadVideoFile() ข้างล่าง (ไฟล์ไปที่เก็บไฟล์ตรง ๆ ไม่ผ่าน backend)
+  videoUploadUrl: (data) => request('/products/video-upload', { method: 'POST', body: data }),
 
   // ── Payment gateway (Omise) ──
   createPromptPay: (data) => request('/payments/promptpay', { method: 'POST', body: data }),
