@@ -113,6 +113,38 @@ const STYLE = `
   .doc.summary .field .fl,
   .doc.summary tbody tr.sum td.lbl   { font-weight:700; }
 
+  /* ── ใบเสร็จรับเงิน: จัดหน้าแบบเรียบ (หัว 3 คอลัมน์ไม่มีกรอบ + ตารางเส้นบาง + ยอดรับเส้นหนา) ──
+     จำกัดขอบเขตด้วย .doc.receipt → ใบกำกับ/ใบเสนอราคา/ใบสั่งซื้อ ฯลฯ ไม่เปลี่ยน */
+  .doc.receipt .hd { border-bottom:none; padding-bottom:0; }
+  .doc.receipt .company { display:none; }
+  .doc.receipt .title { font-size:24px; letter-spacing:0; }
+  .doc.receipt .docno { font-size:13px; margin-top:8px; }
+  .doc.receipt .rc-info { display:flex; gap:24px; margin-top:34px; }
+  .doc.receipt .rc-info > div { flex:1; min-width:0; }
+  .doc.receipt .rc-info > .rc-date { flex:0 0 165px; }
+  .doc.receipt .rc-l { font-size:11px; color:#9a6b78; }
+  .doc.receipt .rc-n { font-size:13px; font-weight:700; color:#2b2226; margin-top:2px; }
+  .doc.receipt .rc-s { font-size:12px; color:#2b2226; line-height:1.5; }
+  .doc.receipt .rc-v { font-size:13px; color:#2b2226; margin-top:2px; }
+  .doc.receipt .rc-date .rc-l + .rc-v + .rc-l { margin-top:9px; }
+  .doc.receipt .sec { margin-top:30px; }
+  .doc.receipt thead th { background:none; color:#9a6b78; font-weight:600; letter-spacing:1px;
+                          border-top:1px solid #e6d7dc; border-bottom:1px solid #e6d7dc; padding:10px 11px; }
+  .doc.receipt tbody td { padding:13px 11px; border-bottom:1px solid #efe7ea; }
+  .doc.receipt tbody tr:nth-child(even) td { background:none; }
+  .doc.receipt tbody tr:last-child td { border-bottom:1px solid #e6d7dc; }
+  .doc.receipt .iname { font-weight:600; }
+  .doc.receipt .totals { margin-top:0; }
+  .doc.receipt .totals-box { width:330px; }
+  .doc.receipt .trow { padding:5px 2px; color:#9a6b78; }
+  .doc.receipt .trow b { font-weight:400; color:#2b2226; }
+  .doc.receipt .grand { border:none; border-top:2px solid #550a19; border-radius:0; background:none;
+                        padding:12px 2px 0; margin-top:8px; align-items:baseline; }
+  .doc.receipt .grand .gl { font-size:17px; font-weight:800; letter-spacing:0; }
+  .doc.receipt .grand .gv { font-size:20px; }
+  .doc.receipt .sl { color:#9a6b78; font-weight:600; letter-spacing:0; text-transform:none;
+                     border-bottom:none; padding-bottom:0; margin-bottom:3px; }
+
   /* ── กล่องข้อมูล (เช่น สินค้าที่ซ่อม / อาการ) ── */
   .fields { border:1px solid #e6d7dc; border-radius:7px; overflow:hidden; }
   .field { display:flex; padding:9px 13px; border-bottom:1px solid #f1e8eb; }
@@ -464,23 +496,33 @@ function buildServiceOrder(input) {
 const PAY_LABELS = { cash: 'เงินสด', transfer: 'โอนเงิน', card: 'บัตรเครดิต', other: 'อื่นๆ' };
 
 function buildReceipt(rc = {}) {
-  const rows = (rc.items || []).map((it, i) => {
+  // จัดหน้าแบบเรียบ (27 ธ.ค. 2569): ตาราง 3 คอลัมน์ รายการ / จำนวน / ราคา (ราคา = ยอดรวมของบรรทัดนั้น)
+  const rows = (rc.items || []).map((it) => {
     const qty = num(it.qty) || 1;
     const unit = it.unit_price ?? it.line_total;
     const amt = it.line_total ?? (qty * num(unit));
-    return `<tr><td class="c">${i + 1}</td>
+    return `<tr>
       <td><span class="iname">${esc(it.product_name || it.name || 'รายการ')}</span>${it.sku ? `<div class="isub">${esc(it.sku)}</div>` : ''}</td>
-      <td class="c">${qty}</td><td class="r">${baht(unit)}</td><td class="r price">${baht(amt)}</td></tr>`;
+      <td class="c">${qty}</td><td class="r">${baht(amt)}</td></tr>`;
   }).join('');
   const amount = rc.amount ?? rc.grand_total ?? rc.total;
   // ส่วนลดของบิลขาย (ส่วนลด VIP + ส่วนลดเพิ่ม) — โชว์เฉพาะเมื่อมีจริง
   // ใบเสร็จเก่า/backend เวอร์ชันเก่าไม่ส่งสองช่องนี้มา จะได้ 0 แล้วแถวนี้ไม่ขึ้น เหมือนเดิม
   const discount = num(rc.vip_discount) + num(rc.extra_discount);
-  const sections = `<div class="sec"><div class="sl">รายการสินค้า</div>
+  const issued = new Date(rc.issued_at);
+  const issuedText = isNaN(issued) ? '—' : issued.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+  // หัว 3 คอลัมน์ไม่มีกรอบ: ผู้รับเงิน | ผู้ชำระเงิน | วันที่ + อ้างอิงการขาย
+  const info = `<div class="rc-info">
+      <div><div class="rc-l">ผู้รับเงิน</div><div class="rc-n">${esc(COMPANY.name)}</div><div class="rc-s">${esc(COMPANY.addr)}</div></div>
+      <div><div class="rc-l">ผู้ชำระเงิน</div><div class="rc-n">${esc(rc.customer_name || 'ไม่ระบุ')}</div>${rc.phone ? `<div class="rc-s">${esc(rc.phone)}</div>` : ''}</div>
+      <div class="rc-date"><div class="rc-l">วันที่</div><div class="rc-v">${esc(issuedText)}</div><div class="rc-l">อ้างอิงการขาย</div><div class="rc-v">${esc(rc.sale_no || '—')}</div></div>
+    </div>`;
+  const sections = `${info}<div class="sec">
     ${table(
-      [{ label: '#', align: 'c' }, { label: 'รายการ' }, { label: 'จำนวน', align: 'c' }, { label: 'ราคา/หน่วย', align: 'r' }, { label: 'จำนวนเงิน', align: 'r' }],
+      [{ label: 'รายการ' }, { label: 'จำนวน', align: 'c' }, { label: 'ราคา', align: 'r' }],
       rows
     )}</div>`;
+  // ตั้งแต่ "ชำระโดย" ลงไป เกาะท้ายกระดาษเหมือนเดิม (.bottom-block)
   const sectionsBottom = `${totals(
       [
         ...(discount > 0 ? [['ส่วนลด', `-${baht(discount)}`]] : []),
@@ -490,9 +532,7 @@ function buildReceipt(rc = {}) {
     )}
     ${rc.note ? `<div class="sec"><div class="sl">หมายเหตุ</div><div class="ps">${esc(rc.note)}</div></div>` : ''}`;
   return renderDoc({
-    badge: 'ใบเสร็จรับเงิน', docNo: rc.receipt_no,
-    meta: [['วันที่', dateTH(rc.issued_at)], ['อ้างอิงการขาย', rc.sale_no || '—']],
-    parties: { seller: { ...SELLER, label: 'ผู้รับเงิน' }, buyer: { label: 'ผู้ชำระเงิน', name: rc.customer_name, sub: rc.phone } },
+    badge: 'ใบเสร็จรับเงิน', docNo: rc.receipt_no, docNoLabel: '', docClass: 'receipt',
     sections, sectionsBottom,
     signatures: [{ label: 'ผู้รับเงิน' }, { label: 'ผู้ชำระเงิน' }],
   });
