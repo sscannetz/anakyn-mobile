@@ -154,7 +154,7 @@ const STYLE = `
   .doc.receipt .totals-box { width:330px; }
   .doc.receipt .trow { padding:5px 2px; color:#9a6b78; }
   .doc.receipt .trow b { font-weight:400; color:#2b2226; }
-  .doc.receipt .grand { border:none; border-top:2px solid #550a19; border-radius:0; background:none;
+  .doc.receipt .grand { border:none; border-top:1px solid #e6d7dc; border-radius:0; background:none;
                         padding:12px 2px 0; margin-top:8px; align-items:baseline; }
   .doc.receipt .grand .gl { font-size:17px; font-weight:800; letter-spacing:0; }
   .doc.receipt .grand .gv { font-size:20px; }
