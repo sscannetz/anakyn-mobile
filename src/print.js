@@ -182,6 +182,14 @@ const STYLE = `
   .foot { margin-top:24px; padding-top:11px; border-top:1px solid #ece1e4; text-align:center; font-size:9px; color:#b3a3a9; line-height:1.7; }
 
   @media print { .doc { max-width:100%; } }
+
+  /* ── ลายน้ำโลโก้กลางหน้ากระดาษ (ตอนนี้ใช้กับใบเสร็จรับเงิน — renderDoc({ watermark:true })) ──
+     position:fixed = อยู่กึ่งกลางหน้ากระดาษ และซ้ำทุกหน้าถ้าเอกสารยาวหลายหน้า
+     โลโก้จริงเป็นสีแดงเข้ม → grayscale ให้เป็นเทา แล้วลดความเข้มเหลือ 6% (แบบ A ที่พี่เลือก 27 ธ.ค. 2569)
+     ตัวเอกสาร (.doc) ยกขึ้นมาอยู่เหนือลายน้ำ ตัวหนังสือจึงทับโลโก้ ไม่ใช่โลโก้ทับตัวหนังสือ */
+  .wm { position:fixed; top:50%; left:50%; width:120mm; transform:translate(-50%,-50%);
+        filter:grayscale(1); opacity:0.06; z-index:0; pointer-events:none; }
+  .wm ~ .doc { position:relative; z-index:1; }
 ${noBrowserHeader('14mm 13mm')}`;
 
 // ── ตารางรายการ (โครงเดียวกันทุกเอกสาร) ──
@@ -199,7 +207,7 @@ function totals(rows, grandLabel, grandValue) {
 }
 
 // ── แม่แบบเอกสาร ──
-function renderDoc({ badge, docNo, docNoLabel = 'เลขที่', docClass = '', meta = [], parties, sections = '', sectionsBottom = '', signatures }) {
+function renderDoc({ badge, docNo, docNoLabel = 'เลขที่', docClass = '', meta = [], parties, sections = '', sectionsBottom = '', signatures, watermark = false }) {
   const metaHtml = meta.length
     ? `<div class="meta">${meta.map(([l, v]) => `<div><div class="ml">${esc(l)}</div><div class="mv">${esc(v)}</div></div>`).join('')}</div>`
     : '';
@@ -215,7 +223,7 @@ function renderDoc({ badge, docNo, docNoLabel = 'เลขที่', docClass =
     : '';
   return `<!DOCTYPE html><html><head><meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />${DOC_FONT_LINK}<style>${STYLE}</style></head>
-    <body><div class="doc ${docClass}">
+    <body>${watermark ? `<img class="wm" src="${LOGO_URI}" alt="" />` : ''}<div class="doc ${docClass}">
       <div class="hd">
         <div>
           <img class="logo" src="${LOGO_URI}" alt="ANAKYN GEMS" />
@@ -574,7 +582,7 @@ function buildReceipt(rc = {}) {
     )}
     ${rc.note ? `<div class="sec"><div class="sl">หมายเหตุ</div><div class="ps">${esc(rc.note)}</div></div>` : ''}`;
   return renderDoc({
-    badge: 'ใบเสร็จรับเงิน', docNo: rc.receipt_no, docNoLabel: '', docClass: 'receipt',
+    badge: 'ใบเสร็จรับเงิน', docNo: rc.receipt_no, docNoLabel: '', docClass: 'receipt', watermark: true,
     sections, sectionsBottom,
     signatures: [{ label: 'ผู้รับเงิน' }, { label: 'ผู้ชำระเงิน' }],
   });
