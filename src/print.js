@@ -24,10 +24,26 @@ const COMPANY = {
   addr: '131/5-6 ถ.นิตโย ต.หมากแข้ง อ.เมือง อุดรธานี 41000',
 };
 
-// ฟอนต์เอกสาร A4 ทุกใบ (ใบกำกับ/ใบเสร็จ/ใบเสนอราคา/ใบสั่งซื้อ/ใบสั่งซ่อม/ใบสั่งทำ/สรุปยอดขาย)
-// TH Sarabun New เป็นฟอนต์ราชการ มีในเครื่อง Windows ที่ลงไว้ — เครื่องที่ไม่มีจะไล่ลงไปใช้ตัวสำรองเอง
+// ฟอนต์เอกสาร A4 ทุกใบ (ใบกำกับ/ใบเสร็จ/ใบเสนอราคา/ใบสั่งซื้อ/ใบสั่งซ่อม/ใบสั่งทำ/สรุปยอดขาย/รายงานสต๊อก)
+// = Sarabun ตัวเดียวกับใบเสร็จของ Chaichalerm (พี่สั่ง 27 ธ.ค. 2569) โหลดจาก Google Fonts ผ่าน DOC_FONT_LINK
+//   → ทุกเครื่องได้ฟอนต์เดียวกัน ไม่ขึ้นกับว่าเครื่องนั้นลงฟอนต์อะไรไว้ (เดิมเครื่องที่ไม่มี TH Sarabun New ออกเป็น Tahoma)
+//   โหลดฟอนต์ไม่ได้ (ไม่มีเน็ต) จะไล่ลงไปใช้ตัวสำรองเอง
 // ★ ป้ายสินค้า (TAG_STYLE) ไม่ใช้ฟอนต์นี้ เพราะคาลิเบรตขนาดกับสติกเกอร์ 50x15mm ไว้แล้ว เปลี่ยนฟอนต์ = ข้อความล้นป้าย
-const DOC_FONT = `'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', Tahoma, -apple-system, 'Helvetica Neue', Arial, sans-serif`;
+const DOC_FONT = `'Sarabun', 'TH Sarabun New', 'TH SarabunPSK', Tahoma, -apple-system, 'Helvetica Neue', Arial, sans-serif`;
+const DOC_FONT_URL = 'https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap';
+const DOC_FONT_LINK = `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link rel="stylesheet" href="${DOC_FONT_URL}" />`;
+
+// เอาหัว/ท้ายกระดาษที่เบราว์เซอร์เติมให้เอง (วันที่-เวลา · ชื่อหน้า · ลิงก์เว็บ · เลขหน้า) ออกจากเอกสาร A4
+// เบราว์เซอร์พิมพ์ส่วนนี้ลงใน "ขอบกระดาษ" เฉพาะเมื่อขอบมีที่ว่างพอ → ตั้งขอบกระดาษเป็น 0
+// แล้วย้ายระยะขอบเดิมมาเป็น padding ของ body แทน (ตัวเอกสารอยู่ตำแหน่งเดิมเป๊ะ)
+// box-decoration-break:clone = ให้ padding บน/ล่างซ้ำทุกหน้า เอกสารที่ยาวหลายหน้าจึงยังมีขอบครบทุกหน้า
+// เบราว์เซอร์ที่ไม่รองรับ (เช่น Safari) จะข้ามทั้งบล็อก ใช้ขอบกระดาษแบบเดิมจาก @page ด้านบน
+const noBrowserHeader = (margin) => `
+  @supports (box-decoration-break: clone) {
+    @page { margin: 0; }
+    body { padding: ${margin}; box-decoration-break: clone; }
+  }
+`;
 
 const STYLE = `
   @page { size: A4; margin: 14mm 13mm; }
@@ -166,7 +182,7 @@ const STYLE = `
   .foot { margin-top:24px; padding-top:11px; border-top:1px solid #ece1e4; text-align:center; font-size:9px; color:#b3a3a9; line-height:1.7; }
 
   @media print { .doc { max-width:100%; } }
-`;
+${noBrowserHeader('14mm 13mm')}`;
 
 // ── ตารางรายการ (โครงเดียวกันทุกเอกสาร) ──
 function table(cols, bodyRows) {
@@ -198,7 +214,7 @@ function renderDoc({ badge, docNo, docNoLabel = 'เลขที่', docClass =
       ).join('')}</div>`
     : '';
   return `<!DOCTYPE html><html><head><meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" /><style>${STYLE}</style></head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />${DOC_FONT_LINK}<style>${STYLE}</style></head>
     <body><div class="doc ${docClass}">
       <div class="hd">
         <div>
@@ -236,6 +252,15 @@ function webPrintInPage(html) {
   holder.id = 'anakyn-print-root';
   holder.innerHTML = body;
 
+  // เอกสารถูกฝังในหน้าแอป → ฟอนต์เอกสารต้องโหลดไว้ที่หน้าแอปด้วย (ใส่ครั้งเดียว ทิ้งไว้ให้ครั้งถัดไปใช้ได้ทันที)
+  if (html.includes(DOC_FONT_URL) && !document.getElementById('anakyn-print-font')) {
+    const link = document.createElement('link');
+    link.id = 'anakyn-print-font'; link.rel = 'stylesheet'; link.href = DOC_FONT_URL;
+    document.head.appendChild(link);
+  }
+  // ระยะขอบของเอกสาร (ดู noBrowserHeader) — body ของหน้าแอปถูกบังคับ padding:0 ข้างล่าง จึงย้ายมาใส่ที่ตัวเอกสารแทน
+  const pad = (css.match(/body \{ padding: ([^;]+); box-decoration-break/) || [])[1];
+
   const style = document.createElement('style');
   style.id = 'anakyn-print-style';
   style.textContent = `
@@ -244,6 +269,7 @@ function webPrintInPage(html) {
       ${css}
       body > *:not(#anakyn-print-root) { display: none !important; }
       #anakyn-print-root { display: block !important; }
+      ${pad ? `@supports (box-decoration-break: clone) { #anakyn-print-root { padding: ${pad}; box-decoration-break: clone; } }` : ''}
       html, body { background:#fff !important; margin:0 !important; padding:0 !important;
                    height:auto !important; overflow:visible !important; }
     }
@@ -274,10 +300,26 @@ function webPrint(html) {
   cw.document.open();
   cw.document.write(html);
   cw.document.close();
-  setTimeout(() => {
+  waitDocFont(cw.document).then(() => {
     try { cw.focus(); cw.print(); } catch (e) { try { webPrintInPage(html); } catch (_) {} }
     setTimeout(() => { try { document.body.removeChild(iframe); } catch (e) {} }, 1000);
-  }, 400);
+  });
+}
+
+// รอให้ฟอนต์เอกสาร (Sarabun) โหลดเสร็จก่อนสั่งพิมพ์ — สั่งพิมพ์เร็วไป หน้าพิมพ์จะออกเป็นฟอนต์สำรอง
+// รออย่างน้อย 0.4 วิ (เท่าเดิม) และไม่เกิน 3 วิ · เน็ตช้า/โหลดไม่ได้ก็ยังพิมพ์ได้ด้วยฟอนต์สำรอง
+// เอกสารที่ไม่มีเว็บฟอนต์ (ป้ายสินค้า) จะรอแค่ 0.4 วิเหมือนเดิม
+function waitDocFont(doc) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const loaded = (async () => {
+    const link = doc.querySelector('link[rel="stylesheet"]');
+    if (!link || !doc.fonts) return;
+    if (!link.sheet) await new Promise((r) => { link.addEventListener('load', r); link.addEventListener('error', r); });
+    // 'กA1' = ให้โหลดทั้งชุดอักษรไทยและอังกฤษ/ตัวเลข ของทุกน้ำหนักที่เอกสารใช้
+    await Promise.all([400, 500, 600, 700, 800].map((w) => doc.fonts.load(`${w} 12px Sarabun`, 'กA1')));
+    await doc.fonts.ready;
+  })().catch(() => {});
+  return Promise.race([Promise.all([loaded, sleep(400)]), sleep(3000)]);
 }
 
 async function printHtml(html) {
@@ -490,7 +532,7 @@ function buildServiceOrder(input) {
     : groupByCustomer(list).map(soPage);
   return `<!DOCTYPE html><html><head><meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <style>${WO_STYLE}</style></head><body>${pages.join('')}</body></html>`;
+    ${DOC_FONT_LINK}<style>${WO_STYLE}</style></head><body>${pages.join('')}</body></html>`;
 }
 
 const PAY_LABELS = { cash: 'เงินสด', transfer: 'โอนเงิน', card: 'บัตรเครดิต', other: 'อื่นๆ' };
@@ -1003,7 +1045,7 @@ const WO_STYLE = `
   .gap { height:19px; }
   .foot { margin-top:16px; padding-top:9px; border-top:1px solid #ece1e3;
           text-align:center; font-size:8.5px; color:#b3a3a9; }
-`;
+${noBrowserHeader('12mm 11mm')}`;
 
 const woDate = (v) => {
   if (!v) return '';
@@ -1178,7 +1220,7 @@ function buildWorkOrder(input) {
     : groupByCustomer(list).map(woPage);
   return `<!DOCTYPE html><html><head><meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <style>${WO_STYLE}</style></head><body>${pages.join('')}</body></html>`;
+    ${DOC_FONT_LINK}<style>${WO_STYLE}</style></head><body>${pages.join('')}</body></html>`;
 }
 
 export const printWorkOrder = (wo) => printHtml(buildWorkOrder(wo));
